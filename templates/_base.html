@@ -41,6 +41,9 @@
               </a>
               <ul class="dropdown-menu dropdown-menu-end">
                 <li>
+                  <a class="dropdown-item" href="{% url 'account_change_password' %}">Cambiar contraseña</a>
+                </li>
+                <li>
                   <form action="{% url 'account_logout' %}" method="post">
                     {% csrf_token %}
                     <button type="submit" class="dropdown-item">Cerrar sesión</button>

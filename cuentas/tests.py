@@ -119,3 +119,9 @@ class PruebasSesion(TestCase):  # reto
         respuesta = self.client.get(reverse("inicio"))
         self.assertContains(respuesta, "Te damos la bienvenida a la Librería.")
         self.assertNotContains(respuesta, "Hola,")
+
+    def test_cerrar_sesion(self):
+        self.client.force_login(self.usuario)
+        respuesta = self.client.post(reverse("account_logout"))
+        self.assertRedirects(respuesta, reverse("inicio"))
+        self.assertFalse(respuesta.wsgi_request.user.is_authenticated)
