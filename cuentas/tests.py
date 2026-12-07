@@ -1,10 +1,10 @@
 # cuentas/tests.py
 from django.contrib.auth import get_user_model
 from django.test import TestCase
-from django.urls import resolve, reverse  # nuevo
+from django.urls import resolve, reverse
 
-from .forms import FormularioCreacionUsuario  # nuevo
-from .views import VistaRegistro  # nuevo
+from .forms import FormularioCreacionUsuario
+from .views import VistaRegistro
 
 
 class PruebasUsuarioPersonalizado(TestCase):
@@ -36,7 +36,7 @@ class PruebasUsuarioPersonalizado(TestCase):
         self.assertTrue(admin.is_superuser)
 
 
-class PruebasRegistro(TestCase):  # nuevo
+class PruebasRegistro(TestCase):
     def setUp(self):
         url = reverse("registro")
         self.respuesta = self.client.get(url)
@@ -51,6 +51,7 @@ class PruebasRegistro(TestCase):  # nuevo
         formulario = self.respuesta.context.get("form")
         self.assertIsInstance(formulario, FormularioCreacionUsuario)
         self.assertContains(self.respuesta, "csrfmiddlewaretoken")
+        self.assertContains(self.respuesta, "form-control")  # nuevo
 
     def test_url_resuelve_vista_registro(self):
         vista = resolve("/cuentas/registro/")
@@ -103,9 +104,9 @@ class PruebasSesion(TestCase):  # reto
         self.client.force_login(self.usuario)
         respuesta = self.client.get(reverse("inicio"))
         self.assertContains(respuesta, "Hola, sesion@ejemplo.mx")
-        self.assertNotContains(respuesta, "No has iniciado sesión")
+        self.assertNotContains(respuesta, "Te damos la bienvenida")
 
     def test_inicio_sin_sesion(self):
         respuesta = self.client.get(reverse("inicio"))
-        self.assertContains(respuesta, "No has iniciado sesión")
+        self.assertContains(respuesta, "Te damos la bienvenida a la Librería.")
         self.assertNotContains(respuesta, "Hola,")
