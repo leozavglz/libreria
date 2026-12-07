@@ -13,4 +13,4 @@ class UsuarioPersonalizadoAdmin(UserAdmin):
     add_form = FormularioCreacionUsuario
     form = FormularioCambioUsuario
     model = UsuarioPersonalizado
-    list_display = ["email", "username", "is_superuser"]
+    list_display = ["email", "username", "fecha_nacimiento", "is_superuser"]
