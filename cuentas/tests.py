@@ -69,3 +69,43 @@ class PruebasRegistro(TestCase):  # nuevo
         self.assertRedirects(respuesta, reverse("login"))
         usuario = get_user_model().objects.get(username="lectora")
         self.assertEqual(usuario.email, "lectora@ejemplo.mx")
+
+
+class PruebasSesion(TestCase):  # reto
+    @classmethod
+    def setUpTestData(cls):
+        cls.usuario = get_user_model().objects.create_user(
+            username="sesion",
+            email="sesion@ejemplo.mx",
+            password="Clave-segura-2026",
+        )
+
+    def test_plantilla_login(self):
+        respuesta = self.client.get("/cuentas/login/")
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertTemplateUsed(respuesta, "registration/login.html")
+
+    def test_login_redirige_a_inicio(self):
+        respuesta = self.client.post(
+            reverse("login"),
+            {"username": "sesion", "password": "Clave-segura-2026"},
+        )
+        self.assertRedirects(respuesta, reverse("inicio"))
+
+    def test_logout_solo_acepta_post(self):
+        self.client.force_login(self.usuario)
+        respuesta_get = self.client.get(reverse("logout"))
+        self.assertEqual(respuesta_get.status_code, 405)
+        respuesta_post = self.client.post(reverse("logout"))
+        self.assertRedirects(respuesta_post, reverse("inicio"))
+
+    def test_inicio_con_sesion(self):
+        self.client.force_login(self.usuario)
+        respuesta = self.client.get(reverse("inicio"))
+        self.assertContains(respuesta, "Hola, sesion@ejemplo.mx")
+        self.assertNotContains(respuesta, "No has iniciado sesión")
+
+    def test_inicio_sin_sesion(self):
+        respuesta = self.client.get(reverse("inicio"))
+        self.assertContains(respuesta, "No has iniciado sesión")
+        self.assertNotContains(respuesta, "Hola,")
