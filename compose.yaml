@@ -7,3 +7,14 @@ services:
       - .:/code
     ports:
       - 8000:8000
+    depends_on:  # nuevo
+      - db
+  db:  # nuevo
+    image: postgres:18
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    environment:
+      - POSTGRES_PASSWORD=postgres
+
+volumes:  # nuevo
+  postgres_data:
