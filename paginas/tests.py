@@ -61,3 +61,7 @@ class PruebasPaginaAcercaDe(SimpleTestCase):  # nuevo
         self.assertContains(self.respuesta, "/static/css/base.css")
         self.assertContains(self.respuesta, "/static/js/base.js")
         self.assertContains(self.respuesta, "/static/img/logo.svg", count=2)
+
+    def test_pie_de_pagina_tiene_anio(self):
+        self.assertContains(self.respuesta, "<footer", count=1)
+        self.assertContains(self.respuesta, '<span id="anio"></span>', html=True)
