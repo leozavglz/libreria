@@ -1,2 +1,7 @@
 <!-- templates/allauth/elements/provider.html -->
-<a class="btn btn-outline-secondary" href="{{ attrs.href }}">Continuar con {{ attrs.name }}</a>
+{% load static %}
+<a class="btn btn-outline-secondary d-flex align-items-center justify-content-center gap-2"
+   href="{{ attrs.href }}">
+  <img src="{% static 'img/proveedores/'|add:attrs.provider_id|add:'.svg' %}" alt="" width="20" height="20">
+  Continuar con {{ attrs.name }}
+</a>

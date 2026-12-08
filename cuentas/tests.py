@@ -161,3 +161,15 @@ class PruebasRedesSociales(TestCase):
         )
         self.assertIn("client_id=id-de-prueba", respuesta["Location"])
         self.assertIn("github%2Flogin%2Fcallback", respuesta["Location"])
+
+    def test_google_pide_selector_de_cuentas(self):
+        SocialApp.objects.create(
+            provider="google",
+            name="Google",
+            client_id="id-de-prueba",
+            secret="secreto-de-prueba",
+        )
+        respuesta = self.client.post(reverse("google_login"))
+        self.assertEqual(respuesta.status_code, 302)
+        self.assertIn("accounts.google.com", respuesta["Location"])
+        self.assertIn("prompt=select_account", respuesta["Location"])
