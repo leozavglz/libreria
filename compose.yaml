@@ -6,8 +6,8 @@ services:
     volumes:
       - .:/code
     ports:
-      - 8000:8000
-    env_file: .env  # nuevo
+      - "${PUERTO:-8000}:8000"  # nuevo
+    env_file: .env
     depends_on:
       - db
   db:
@@ -15,7 +15,7 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql
     environment:
-      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}  # nuevo
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
 
 volumes:
   postgres_data:
