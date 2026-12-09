@@ -1,9 +1,16 @@
 # libros/tests.py
+import io  # nuevo
+import os  # nuevo
+import shutil  # nuevo
+import tempfile  # nuevo
+
 from django.contrib.auth import get_user_model
-from django.db import IntegrityError, transaction  # nuevo
-from django.test import TestCase
+from django.core.files.uploadedfile import SimpleUploadedFile  # nuevo
+from django.db import IntegrityError, transaction
+from django.test import TestCase, override_settings  # nuevo
 from django.urls import reverse
 from django.utils.http import urlencode
+from PIL import Image  # nuevo
 
 from .models import Libro, Resena
 
@@ -36,10 +43,10 @@ class PruebasLibros(TestCase):
         self.assertContains(respuesta, "Pedro Páramo")
         self.assertTemplateUsed(respuesta, "libros/lista_libros.html")
 
-    def test_lista_muestra_promedio_en_una_consulta(self):  # nuevo
-        with self.assertNumQueries(1):  # nuevo
-            respuesta = self.client.get(reverse("lista_libros"))  # nuevo
-        self.assertContains(respuesta, "★ 5.0")  # nuevo
+    def test_lista_muestra_promedio_en_una_consulta(self):
+        with self.assertNumQueries(1):
+            respuesta = self.client.get(reverse("lista_libros"))
+        self.assertContains(respuesta, "★ 5.0")
 
     def test_detalle_libro(self):
         respuesta = self.client.get(self.libro.get_absolute_url())
@@ -94,7 +101,7 @@ class PruebasResenas(TestCase):
         self.assertEqual(respuesta.status_code, 405)
 
 
-class PruebasEdicionResena(TestCase):  # nuevo
+class PruebasEdicionResena(TestCase):
     @classmethod
     def setUpTestData(cls):
         usuarios = get_user_model().objects
@@ -134,8 +141,8 @@ class PruebasEdicionResena(TestCase):  # nuevo
         self.assertEqual(self.resena.comentario, "La releí y mejoró.")
 
 
-class PruebasRestriccionResena(TestCase):  # nuevo
-    def test_la_base_rechaza_dos_resenas_del_mismo_lector(self):  # nuevo
+class PruebasRestriccionResena(TestCase):
+    def test_la_base_rechaza_dos_resenas_del_mismo_lector(self):
         lector = get_user_model().objects.create_user(
             username="lector", email="lector@ejemplo.mx", password="Clave-segura-2026"
         )
@@ -151,3 +158,77 @@ class PruebasRestriccionResena(TestCase):  # nuevo
                     libro=libro, autor=lector, calificacion=5, comentario="Segunda."
                 )
         self.assertEqual(Resena.objects.count(), 1)
+
+
+MEDIA_DE_PRUEBA = tempfile.mkdtemp()  # nuevo
+
+
+def imagen_de_prueba(nombre="portada.jpg"):  # nuevo
+    archivo = io.BytesIO()  # nuevo
+    Image.new("RGB", (40, 60), "brown").save(archivo, "JPEG")  # nuevo
+    return SimpleUploadedFile(
+        nombre, archivo.getvalue(), content_type="image/jpeg"
+    )  # nuevo
+
+
+@override_settings(MEDIA_ROOT=MEDIA_DE_PRUEBA)  # nuevo
+class PruebasPortadas(TestCase):  # nuevo
+    @classmethod
+    def setUpTestData(cls):
+        Usuario = get_user_model()
+        cls.empleada = Usuario.objects.create_user(
+            username="empleada",
+            email="empleada@ejemplo.mx",
+            password="Clave-segura-2026",
+            is_staff=True,
+        )
+        cls.lector = Usuario.objects.create_user(
+            username="lector", email="lector@ejemplo.mx", password="Clave-segura-2026"
+        )
+        cls.url = reverse("nuevo_libro")
+        cls.datos = {
+            "titulo": "Balún Canán",
+            "autor": "Rosario Castellanos",
+            "precio": "199.00",
+        }
+
+    @classmethod
+    def tearDownClass(cls):
+        super().tearDownClass()
+        shutil.rmtree(MEDIA_DE_PRUEBA, ignore_errors=True)
+
+    def test_solo_el_personal_agrega_libros(self):
+        self.client.force_login(self.lector)
+        respuesta = self.client.get(self.url)
+        self.assertEqual(respuesta.status_code, 403)
+
+    def test_agregar_libro_con_portada(self):
+        self.client.force_login(self.empleada)
+        respuesta = self.client.post(
+            self.url, {**self.datos, "portada": imagen_de_prueba()}
+        )
+        libro = Libro.objects.get(titulo="Balún Canán")
+        self.assertRedirects(respuesta, libro.get_absolute_url())
+        self.assertTrue(libro.portada.name.startswith("portadas/"))
+        respuesta = self.client.get(libro.get_absolute_url())
+        self.assertContains(respuesta, libro.portada.url)
+
+    def test_rechaza_archivo_que_no_es_imagen(self):
+        self.client.force_login(self.empleada)
+        falsa = SimpleUploadedFile(
+            "falsa.jpg", b"esto no es una imagen", content_type="image/jpeg"
+        )
+        respuesta = self.client.post(self.url, {**self.datos, "portada": falsa})
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertFalse(Libro.objects.exists())
+
+    def test_rechaza_portada_muy_grande(self):
+        self.client.force_login(self.empleada)
+        archivo = io.BytesIO()
+        ruido = Image.frombytes("RGB", (1000, 1000), os.urandom(1000 * 1000 * 3))
+        ruido.save(archivo, "PNG")
+        grande = SimpleUploadedFile(
+            "grande.png", archivo.getvalue(), content_type="image/png"
+        )
+        respuesta = self.client.post(self.url, {**self.datos, "portada": grande})
+        self.assertContains(respuesta, "La portada no puede pesar más de 2 MB.")

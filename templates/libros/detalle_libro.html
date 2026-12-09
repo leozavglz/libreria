@@ -5,9 +5,18 @@
 {% block titulo %}{{ libro.titulo }}{% endblock titulo %}
 
 {% block contenido %}
-  <h1>{{ libro.titulo }}</h1>
-  <p class="lead mb-1">{{ libro.autor }}</p>
-  <p class="fs-5">${{ libro.precio }}</p>
+  <div class="row g-4">  <!-- nuevo -->
+    {% if libro.portada %}  <!-- nuevo -->
+      <div class="col-sm-4 col-md-3">  <!-- nuevo -->
+        <img src="{{ libro.portada.url }}" alt="Portada de {{ libro.titulo }}" class="img-fluid rounded">  <!-- nuevo -->
+      </div>  <!-- nuevo -->
+    {% endif %}  <!-- nuevo -->
+    <div class="col">  <!-- nuevo -->
+      <h1>{{ libro.titulo }}</h1>
+      <p class="lead mb-1">{{ libro.autor }}</p>
+      <p class="fs-5">${{ libro.precio }}</p>
+    </div>  <!-- nuevo -->
+  </div>  <!-- nuevo -->
 
   <h2 class="h4 mt-5">Reseñas</h2>
   {% with promedio=libro.calificacion_promedio %}
@@ -23,7 +32,7 @@
         <p class="mb-1 text-warning">{{ resena.get_calificacion_display }}</p>
         <p class="mb-1">{{ resena.comentario }}</p>
         <small class="text-body-secondary">{{ resena.autor.username }} · {{ resena.fecha|date:"d/m/Y" }}</small>
-        {% if resena.autor == user %}<a href="{% url 'editar_resena' resena.pk %}" class="ms-2">Editar</a>{% endif %}  <!-- nuevo -->
+        {% if resena.autor == user %}<a href="{% url 'editar_resena' resena.pk %}" class="ms-2">Editar</a>{% endif %}
       </div>
     </div>
   {% empty %}

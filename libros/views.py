@@ -1,8 +1,8 @@
 # libros/views.py
-from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin  # nuevo
+from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.db.models import Avg
 from django.shortcuts import get_object_or_404
-from django.views.generic import CreateView, DetailView, ListView, UpdateView  # nuevo
+from django.views.generic import CreateView, DetailView, ListView, UpdateView
 
 from .forms import FormularioResena
 from .models import Libro, Resena
@@ -14,7 +14,9 @@ class VistaListaLibros(ListView):
     template_name = "libros/lista_libros.html"
 
     def get_queryset(self):
-        return Libro.objects.annotate(promedio=Avg("resenas__calificacion"))
+        return Libro.objects.annotate(promedio=Avg("resenas__calificacion")).order_by(
+            "titulo"
+        )
 
 
 class VistaDetalleLibro(DetailView):
@@ -56,10 +58,19 @@ class VistaNuevaResena(LoginRequiredMixin, CreateView):
         return super().form_valid(form)
 
 
-class VistaEditarResena(LoginRequiredMixin, UserPassesTestMixin, UpdateView):  # nuevo
-    model = Resena  # nuevo
-    form_class = FormularioResena  # nuevo
-    template_name = "libros/editar_resena.html"  # nuevo
+class VistaEditarResena(LoginRequiredMixin, UserPassesTestMixin, UpdateView):
+    model = Resena
+    form_class = FormularioResena
+    template_name = "libros/editar_resena.html"
+
+    def test_func(self):
+        return self.get_object().autor == self.request.user
+
+
+class VistaNuevoLibro(LoginRequiredMixin, UserPassesTestMixin, CreateView):  # nuevo
+    model = Libro  # nuevo
+    fields = ["titulo", "autor", "precio", "portada"]  # nuevo
+    template_name = "libros/nuevo_libro.html"  # nuevo
 
     def test_func(self):  # nuevo
-        return self.get_object().autor == self.request.user  # nuevo
+        return self.request.user.is_staff  # nuevo
