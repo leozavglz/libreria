@@ -1,7 +1,8 @@
 # libros/views.py
-from django.contrib.auth.mixins import LoginRequiredMixin
+from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin  # nuevo
+from django.db.models import Avg
 from django.shortcuts import get_object_or_404
-from django.views.generic import CreateView, DetailView, ListView
+from django.views.generic import CreateView, DetailView, ListView, UpdateView  # nuevo
 
 from .forms import FormularioResena
 from .models import Libro, Resena
@@ -11,6 +12,9 @@ class VistaListaLibros(ListView):
     model = Libro
     context_object_name = "libros"
     template_name = "libros/lista_libros.html"
+
+    def get_queryset(self):
+        return Libro.objects.annotate(promedio=Avg("resenas__calificacion"))
 
 
 class VistaDetalleLibro(DetailView):
@@ -50,3 +54,12 @@ class VistaNuevaResena(LoginRequiredMixin, CreateView):
         form.instance.libro = self.libro
         form.instance.autor = self.request.user
         return super().form_valid(form)
+
+
+class VistaEditarResena(LoginRequiredMixin, UserPassesTestMixin, UpdateView):  # nuevo
+    model = Resena  # nuevo
+    form_class = FormularioResena  # nuevo
+    template_name = "libros/editar_resena.html"  # nuevo
+
+    def test_func(self):  # nuevo
+        return self.get_object().autor == self.request.user  # nuevo

@@ -23,6 +23,7 @@
         <p class="mb-1 text-warning">{{ resena.get_calificacion_display }}</p>
         <p class="mb-1">{{ resena.comentario }}</p>
         <small class="text-body-secondary">{{ resena.autor.username }} · {{ resena.fecha|date:"d/m/Y" }}</small>
+        {% if resena.autor == user %}<a href="{% url 'editar_resena' resena.pk %}" class="ms-2">Editar</a>{% endif %}  <!-- nuevo -->
       </div>
     </div>
   {% empty %}
