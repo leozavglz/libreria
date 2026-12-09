@@ -174,6 +174,20 @@ class PruebasCorreo(TestCase):  # nuevo
         usuario.refresh_from_db()
         self.assertTrue(usuario.check_password("Clave-nueva-2026"))
 
+    def test_pagina_reinicio_enviado(self):  # reto
+        respuesta = self.client.get(reverse("account_reset_password_done"))
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertTemplateUsed(respuesta, "account/password_reset_done.html")
+        self.assertContains(respuesta, "Revisa tu correo")
+
+    def test_reinicio_correo_inexistente(self):  # reto
+        respuesta = self.client.post(
+            reverse("account_reset_password"), {"email": "nadie@ejemplo.mx"}
+        )
+        self.assertRedirects(respuesta, reverse("account_reset_password_done"))
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].subject, "[Librería] Cuenta desconocida")
+
 
 class PruebasSesion(TestCase):  # reto
     @classmethod
