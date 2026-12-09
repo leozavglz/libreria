@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 600" role="img" aria-label="Sin portada">
+  <rect width="400" height="600" rx="12" fill="#d9d2c5"/>
+  <rect x="14" y="14" width="372" height="572" rx="8" fill="none" stroke="#a89f8e" stroke-width="3"/>
+  <g fill="none" stroke="#8a8170" stroke-width="10" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M200 250 C160 225 110 225 80 240 V370 C110 355 160 355 200 380 C240 355 290 355 320 370 V240 C290 225 240 225 200 250 Z"/>
+    <path d="M200 250 V380"/>
+  </g>
+  <text x="200" y="450" text-anchor="middle" font-family="Georgia, serif" font-size="28" fill="#8a8170">Sin portada</text>
+</svg>

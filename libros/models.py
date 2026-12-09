@@ -2,17 +2,27 @@
 import uuid
 
 from django.conf import settings
-from django.core.exceptions import ValidationError  # nuevo
+from django.core.exceptions import ValidationError
+from django.core.validators import FileExtensionValidator
 from django.db import models
 from django.db.models import Avg
 from django.urls import reverse
 
-TAMANO_MAXIMO_PORTADA = 2 * 1024 * 1024  # 2 MB  # nuevo
+TAMANO_MAXIMO_PORTADA = 2 * 1024 * 1024  # 2 MB
 
 
 def validar_tamano_portada(archivo):  # nuevo
     if archivo.size > TAMANO_MAXIMO_PORTADA:  # nuevo
         raise ValidationError("La portada no puede pesar más de 2 MB.")  # nuevo
+
+
+def validar_es_pdf(archivo):  # nuevo
+    if getattr(archivo, "_committed", False):  # nuevo
+        return  # ya estaba guardado: solo se revisa lo que se acaba de subir  # nuevo
+    inicio = archivo.read(5)  # nuevo
+    archivo.seek(0)  # nuevo
+    if inicio != b"%PDF-":  # nuevo
+        raise ValidationError("El archivo no es un PDF válido.")  # nuevo
 
 
 class Libro(models.Model):
@@ -22,7 +32,13 @@ class Libro(models.Model):
     precio = models.DecimalField(max_digits=6, decimal_places=2)
     portada = models.ImageField(  # nuevo
         upload_to="portadas/", blank=True, validators=[validar_tamano_portada]  # nuevo
-    )  # nuevo
+    )
+
+    muestra = models.FileField(  
+        upload_to="muestras/",  
+        blank=True, 
+        validators=[FileExtensionValidator(["pdf"]), validar_es_pdf],  # nuevo
+    )
 
     class Meta:
         ordering = ["titulo"]

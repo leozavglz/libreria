@@ -1,15 +1,16 @@
 <!-- templates/libros/lista_libros.html -->
 {% extends "_base.html" %}
+{% load static %}  <!-- nuevo -->
 
 {% block titulo %}Libros{% endblock titulo %}
 
 {% block contenido %}
-  <div class="d-flex justify-content-between align-items-center mb-4">  <!-- nuevo -->
+  <div class="d-flex justify-content-between align-items-center mb-4">
     <h1 class="mb-0">Libros</h1>
-    {% if user.is_staff %}  <!-- nuevo -->
-      <a href="{% url 'nuevo_libro' %}" class="btn btn-primary">Agregar libro</a>  <!-- nuevo -->
-    {% endif %}  <!-- nuevo -->
-  </div>  <!-- nuevo -->
+    {% if user.is_staff %}
+      <a href="{% url 'nuevo_libro' %}" class="btn btn-primary">Agregar libro</a>
+    {% endif %}
+  </div>
   <div class="list-group">
     {% for libro in libros %}
       <a href="{{ libro.get_absolute_url }}"
@@ -17,6 +18,8 @@
         <span class="d-flex align-items-center gap-3">
           {% if libro.portada %}
             <img src="{{ libro.portada.url }}" alt="" width="40" height="60" class="rounded">
+          {% else %}  <!-- nuevo -->
+            <img src="{% static 'img/sin-portada.svg' %}" alt="" width="40" height="60" class="rounded">  <!-- nuevo -->
           {% endif %}
           <span>
             <strong>{{ libro.titulo }}</strong><br>

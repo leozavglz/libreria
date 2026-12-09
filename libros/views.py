@@ -67,10 +67,19 @@ class VistaEditarResena(LoginRequiredMixin, UserPassesTestMixin, UpdateView):
         return self.get_object().autor == self.request.user
 
 
-class VistaNuevoLibro(LoginRequiredMixin, UserPassesTestMixin, CreateView):  # nuevo
+class VistaNuevoLibro(LoginRequiredMixin, UserPassesTestMixin, CreateView):
+    model = Libro
+    fields = ["titulo", "autor", "precio", "portada", "muestra"]
+    template_name = "libros/nuevo_libro.html"
+
+    def test_func(self):
+        return self.request.user.is_staff
+
+
+class VistaEditarLibro(LoginRequiredMixin, UserPassesTestMixin, UpdateView):  # nuevo
     model = Libro  # nuevo
-    fields = ["titulo", "autor", "precio", "portada"]  # nuevo
-    template_name = "libros/nuevo_libro.html"  # nuevo
+    fields = ["titulo", "autor", "precio", "portada", "muestra"]  # nuevo
+    template_name = "libros/editar_libro.html"  # nuevo
 
     def test_func(self):  # nuevo
         return self.request.user.is_staff  # nuevo

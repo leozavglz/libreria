@@ -1,22 +1,31 @@
 <!-- templates/libros/detalle_libro.html -->
 {% extends "_base.html" %}
 {% load crispy_forms_tags %}
+{% load static %}
 
 {% block titulo %}{{ libro.titulo }}{% endblock titulo %}
 
 {% block contenido %}
-  <div class="row g-4">  <!-- nuevo -->
-    {% if libro.portada %}  <!-- nuevo -->
-      <div class="col-sm-4 col-md-3">  <!-- nuevo -->
-        <img src="{{ libro.portada.url }}" alt="Portada de {{ libro.titulo }}" class="img-fluid rounded">  <!-- nuevo -->
-      </div>  <!-- nuevo -->
-    {% endif %}  <!-- nuevo -->
-    <div class="col">  <!-- nuevo -->
+  <div class="row g-4">
+    <div class="col-sm-4 col-md-3">
+      {% if libro.portada %}
+        <img src="{{ libro.portada.url }}" alt="Portada de {{ libro.titulo }}" class="img-fluid rounded">
+      {% else %}
+        <img src="{% static 'img/sin-portada.svg' %}" alt="Sin portada" class="img-fluid rounded">
+      {% endif %}
+    </div>
+    <div class="col">
       <h1>{{ libro.titulo }}</h1>
       <p class="lead mb-1">{{ libro.autor }}</p>
       <p class="fs-5">${{ libro.precio }}</p>
-    </div>  <!-- nuevo -->
-  </div>  <!-- nuevo -->
+      {% if libro.muestra %}
+        <a href="{{ libro.muestra.url }}" class="btn btn-outline-secondary btn-sm">Leer el primer capítulo (PDF)</a>
+      {% endif %}
+      {% if user.is_staff %}  <!-- nuevo -->
+        <a href="{% url 'editar_libro' libro.pk %}" class="btn btn-outline-primary btn-sm">Editar libro</a>  <!-- nuevo -->
+      {% endif %}  <!-- nuevo -->
+    </div>
+  </div>
 
   <h2 class="h4 mt-5">Reseñas</h2>
   {% with promedio=libro.calificacion_promedio %}

@@ -60,6 +60,12 @@ class PruebasLibros(TestCase):
         respuesta = self.client.get("/libros/12345678-1234-1234-1234-123456789012/")
         self.assertEqual(respuesta.status_code, 404)
 
+    def test_libro_sin_portada_usa_imagen_generica(self):  # nuevo
+        respuesta = self.client.get(reverse("lista_libros"))  # nuevo
+        self.assertContains(respuesta, "img/sin-portada.svg")  # nuevo
+        respuesta = self.client.get(self.libro.get_absolute_url())  # nuevo
+        self.assertContains(respuesta, "img/sin-portada.svg")  # nuevo
+
 
 class PruebasResenas(TestCase):
     @classmethod
@@ -232,3 +238,92 @@ class PruebasPortadas(TestCase):  # nuevo
         )
         respuesta = self.client.post(self.url, {**self.datos, "portada": grande})
         self.assertContains(respuesta, "La portada no puede pesar más de 2 MB.")
+
+    def test_agregar_libro_con_muestra_pdf(self):  # nuevo
+        self.client.force_login(self.empleada)  # nuevo
+        pdf = SimpleUploadedFile(  # nuevo
+            "capitulo.pdf",  # nuevo
+            b"%PDF-1.4\n%contenido de prueba",  # nuevo
+            content_type="application/pdf",  # nuevo
+        )  # nuevo
+        self.client.post(self.url, {**self.datos, "muestra": pdf})  # nuevo
+        libro = Libro.objects.get(titulo="Balún Canán")  # nuevo
+        self.assertTrue(libro.muestra.name.startswith("muestras/"))  # nuevo
+        respuesta = self.client.get(libro.get_absolute_url())  # nuevo
+        self.assertContains(respuesta, libro.muestra.url)  # nuevo
+
+    def test_rechaza_muestra_con_otra_extension(self):  # nuevo
+        self.client.force_login(self.empleada)  # nuevo
+        texto = SimpleUploadedFile(  # nuevo
+            "capitulo.txt", b"%PDF-1.4", content_type="text/plain"  # nuevo
+        )  # nuevo
+        respuesta = self.client.post(
+            self.url, {**self.datos, "muestra": texto}
+        )  # nuevo
+        self.assertEqual(respuesta.status_code, 200)  # nuevo
+        self.assertFalse(Libro.objects.exists())  # nuevo
+
+    def test_rechaza_pdf_falso_aunque_la_extension_sea_pdf(self):  # nuevo
+        self.client.force_login(self.empleada)  # nuevo
+        falso = SimpleUploadedFile(  # nuevo
+            "capitulo.pdf",
+            b"esto no es un pdf",
+            content_type="application/pdf",  # nuevo
+        )  # nuevo
+        respuesta = self.client.post(
+            self.url, {**self.datos, "muestra": falso}
+        )  # nuevo
+        self.assertContains(respuesta, "El archivo no es un PDF válido.")  # nuevo
+        self.assertFalse(Libro.objects.exists())  # nuevo
+
+    def test_solo_el_personal_edita_libros(self):  # nuevo
+        libro = Libro.objects.create(
+            titulo="Aura", autor="Carlos Fuentes", precio="159.00"
+        )
+        url = reverse("editar_libro", args=[libro.pk])
+        self.client.force_login(self.lector)
+        self.assertEqual(self.client.get(url).status_code, 403)
+        datos = {"titulo": "Otro", "autor": "Alguien", "precio": "1.00"}
+        self.assertEqual(self.client.post(url, datos).status_code, 403)
+        libro.refresh_from_db()
+        self.assertEqual(libro.titulo, "Aura")
+
+    def test_editar_libro_cambia_los_datos(self):  # nuevo
+        libro = Libro.objects.create(
+            titulo="Aura", autor="Carlos Fuentes", precio="159.00"
+        )
+        url = reverse("editar_libro", args=[libro.pk])
+        self.client.force_login(self.empleada)
+        datos = {
+            "titulo": "Aura (nueva edición)",
+            "autor": "Carlos Fuentes",
+            "precio": "175.00",
+        }
+        respuesta = self.client.post(url, datos)
+        self.assertRedirects(respuesta, libro.get_absolute_url())
+        libro.refresh_from_db()
+        self.assertEqual(libro.titulo, "Aura (nueva edición)")
+        self.assertEqual(str(libro.precio), "175.00")
+
+    def test_cambiar_la_portada_no_borra_el_archivo_anterior(self):  # nuevo
+        libro = Libro.objects.create(
+            titulo="Aura",
+            autor="Carlos Fuentes",
+            precio="159.00",
+            portada=imagen_de_prueba("vieja.jpg"),
+        )
+        ruta_vieja = libro.portada.path
+        url = reverse("editar_libro", args=[libro.pk])
+        self.client.force_login(self.empleada)
+        datos = {
+            "titulo": "Aura",
+            "autor": "Carlos Fuentes",
+            "precio": "159.00",
+            "portada": imagen_de_prueba("nueva.jpg"),
+        }
+        self.client.post(url, datos)
+        libro.refresh_from_db()
+        self.assertNotEqual(libro.portada.path, ruta_vieja)
+        self.assertTrue(
+            os.path.exists(ruta_vieja)
+        )  # el archivo viejo sigue en el disco
