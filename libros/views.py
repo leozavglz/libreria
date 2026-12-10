@@ -16,13 +16,16 @@ from django.contrib.postgres.search import (  # nuevo
 )  # nuevo
 from django.db.models import (
     Avg,
+    Count,
     Exists,
     F,
     OuterRef,
     ProtectedError,
     Q,
     Value,
-)  # cambia
+)
+
+
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse_lazy
 from django.views.generic import (
@@ -37,6 +40,15 @@ from ordenes.models import Orden
 
 from .forms import FormularioResena
 from .models import Libro, Resena
+
+
+def datos_de_resenas(libro):  # nuevo
+    return {
+        "resenas": libro.resenas.select_related("autor"),
+        "estadisticas": libro.resenas.aggregate(
+            promedio=Avg("calificacion"), total=Count("id")
+        ),
+    }
 
 
 class VistaListaLibros(ListView):
@@ -127,6 +139,7 @@ class VistaDetalleLibro(DetailView):
             ).exists()
         )
         context["form"] = FormularioResena()
+        context.update(datos_de_resenas(self.object))
         return context
 
 
@@ -143,6 +156,7 @@ class VistaNuevaResena(LoginRequiredMixin, CreateView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["libro"] = self.libro
+        context.update(datos_de_resenas(self.libro))
         return context
 
     def form_valid(self, form):

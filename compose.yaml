@@ -10,6 +10,7 @@ services:
     env_file: .env
     depends_on:
       - db
+      - redis  # nuevo
   stripe:
     image: stripe/stripe-cli:v1.53.1
     command: listen --events checkout.session.completed,checkout.session.async_payment_succeeded --forward-to web:8000/ordenes/webhook/
@@ -17,6 +18,8 @@ services:
       - STRIPE_API_KEY=${STRIPE_SECRET_KEY}
     depends_on:
       - web
+  redis:  # nuevo
+    image: redis:8
   db:
     image: postgres:18
     volumes:

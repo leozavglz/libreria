@@ -7,6 +7,7 @@ import tempfile
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.cache import cache
 from django.db import IntegrityError, transaction
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -70,6 +71,9 @@ class PruebasLibros(TestCase):
         respuesta = self.client.get(self.libro.get_absolute_url())
         self.assertContains(respuesta, "img/sin-portada.svg")
 
+    def setUp(self):  # nuevo
+        cache.clear()  # nuevo
+
 
 class PruebasResenas(TestCase):
     @classmethod
@@ -103,6 +107,7 @@ class PruebasResenas(TestCase):
         self.client.post(self.url, self.datos)
         respuesta = self.client.post(self.url, self.datos)
         self.assertContains(respuesta, "Ya escribiste una reseña de este libro.")
+        self.assertContains(respuesta, "(1 reseña)")
         self.assertEqual(Resena.objects.count(), 1)
 
     def test_get_no_permitido(self):
@@ -724,3 +729,45 @@ class PruebasTextoCompleto(TestCase):  # nuevo
 
     def test_las_palabras_incompletas_no_coinciden(self):
         self.assertEqual(self.titulos("lab"), [])
+
+
+class PruebasRendimiento(TestCase):  # nuevo
+    @classmethod
+    def setUpTestData(cls):
+        cls.libro = Libro.objects.create(
+            titulo="Pedro Páramo", autor="Juan Rulfo", precio="189.00"
+        )
+        for n in range(5):
+            lector = get_user_model().objects.create_user(
+                username=f"lector{n}",
+                email=f"lector{n}@ejemplo.mx",
+                password="Clave-segura-2026",
+            )
+            Resena.objects.create(
+                libro=cls.libro,
+                autor=lector,
+                calificacion=4,
+                comentario="Muy bueno.",
+            )
+
+    def setUp(self):
+        cache.clear()
+
+    def test_detalle_con_consultas_fijas(self):
+        with self.assertNumQueries(3):
+            respuesta = self.client.get(self.libro.get_absolute_url())
+        self.assertContains(respuesta, "lector4")
+
+    def test_lista_con_promedio_en_una_consulta(self):
+        with self.assertNumQueries(1):
+            respuesta = self.client.get(reverse("lista_libros"))
+        self.assertContains(respuesta, "★ 4.0")
+
+    def test_la_lista_sale_de_la_cache(self):
+        self.client.get(reverse("lista_libros"))
+        Libro.objects.create(titulo="Aura", autor="Carlos Fuentes", precio="159.00")
+        with self.assertNumQueries(0):
+            respuesta = self.client.get(reverse("lista_libros"))
+        self.assertNotContains(respuesta, "Aura")
+        cache.clear()
+        self.assertContains(self.client.get(reverse("lista_libros")), "Aura")
