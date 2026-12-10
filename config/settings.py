@@ -19,7 +19,8 @@ SECRET_KEY = env.str("SECRET_KEY")  # nuevo
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = env.bool("DEBUG", default=False)  # nuevo
 
-ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=["localhost", "127.0.0.1"])  # nuevo
+# config/settings.py
+ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=["localhost", "127.0.0.1", "web"])
 CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])  # nuevo
 
 
@@ -35,6 +36,7 @@ INSTALLED_APPS = [
     "paginas",
     "cuentas",
     "libros",
+    "ordenes",
     "crispy_forms",
     "crispy_bootstrap5",
     "allauth",
@@ -186,3 +188,6 @@ ACCOUNT_EMAIL_SUBJECT_PREFIX = "[Librería] "
 ACCOUNT_EMAIL_VERIFICATION = "mandatory"
 ACCOUNT_LOGIN_ON_EMAIL_CONFIRMATION = True
 ACCOUNT_EMAIL_NOTIFICATIONS = True
+
+STRIPE_SECRET_KEY = env.str("STRIPE_SECRET_KEY", default="")
+STRIPE_WEBHOOK_SECRET = env.str("STRIPE_WEBHOOK_SECRET", default="")
