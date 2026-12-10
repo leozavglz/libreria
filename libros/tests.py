@@ -609,19 +609,19 @@ class PruebasBusqueda(TestCase):  # nuevo
         self.assertContains(respuesta, "Aura")  # nuevo
         self.assertNotContains(respuesta, "Pedro Páramo")  # nuevo
 
-    def test_precio_maximo_se_combina_con_el_texto(self):  # nuevo
-        respuesta = self.client.get(self.url, {"q": "a", "max": "170"})  # nuevo
-        self.assertContains(respuesta, "Aura")  # nuevo
-        self.assertNotContains(respuesta, "Pedro Páramo")  # nuevo
+    def test_precio_maximo_se_combina_con_el_texto(self):  # cambia
+        respuesta = self.client.get(self.url, {"q": "aura", "max": "170"})
+        self.assertContains(respuesta, "Aura")
+        respuesta = self.client.get(self.url, {"q": "paramo", "max": "170"})
+        self.assertNotContains(respuesta, "Pedro Páramo")
 
-    def test_precio_maximo_invalido_se_ignora(self):  # nuevo
-        for valor in ["abc", "NaN", "Infinity", "-5", ""]:  # nuevo
-            with self.subTest(valor=valor):  # nuevo
-                respuesta = self.client.get(self.url, {"q": "a", "max": valor})  # nuevo
-                self.assertContains(respuesta, "Aura")  # nuevo
-                self.assertContains(respuesta, "Pedro Páramo")  # nuevo
-        respuesta = self.client.get(self.url, {"max": "abc"})  # nuevo
-        self.assertContains(respuesta, "Escribe parte del título o del autor")  # nuevo
+    def test_precio_maximo_invalido_se_ignora(self):  # cambia
+        for valor in ["abc", "NaN", "Infinity", "-5", ""]:
+            with self.subTest(valor=valor):
+                respuesta = self.client.get(self.url, {"q": "paramo", "max": valor})
+                self.assertContains(respuesta, "Pedro Páramo")
+        respuesta = self.client.get(self.url, {"max": "abc"})
+        self.assertContains(respuesta, "Escribe parte del título o del autor")
 
 
 class PruebasPaginacionBusqueda(TestCase):
@@ -691,3 +691,32 @@ class PruebasBusquedaEnResenas(TestCase):  # nuevo
     def test_un_libro_con_varias_resenas_que_coinciden_sale_una_sola_vez(self):
         respuesta = self.client.get(self.url, {"q": "historia"})
         self.assertEqual(len(respuesta.context["libros"]), 1)
+
+
+class PruebasTextoCompleto(TestCase):  # nuevo
+    @classmethod
+    def setUpTestData(cls):
+        Libro.objects.create(
+            titulo="El laberinto de la soledad", autor="Octavio Paz", precio="220.00"
+        )
+        Libro.objects.create(titulo="Pedro Páramo", autor="Juan Rulfo", precio="189.00")
+        Libro.objects.create(titulo="Paz", autor="Autor Uno", precio="100.00")
+        Libro.objects.create(titulo="Otra obra", autor="Octavio Paz", precio="90.00")
+        cls.url = reverse("busqueda")
+
+    def titulos(self, consulta):
+        respuesta = self.client.get(self.url, {"q": consulta})
+        return [libro.titulo for libro in respuesta.context["libros"]]
+
+    def test_las_palabras_pueden_ir_en_otro_orden(self):
+        for consulta in ["laberinto soledad", "soledad laberinto"]:
+            with self.subTest(consulta=consulta):
+                self.assertEqual(self.titulos(consulta), ["El laberinto de la soledad"])
+
+    def test_el_titulo_pesa_mas_que_el_autor(self):
+        self.assertEqual(
+            self.titulos("paz"), ["Paz", "El laberinto de la soledad", "Otra obra"]
+        )
+
+    def test_las_palabras_incompletas_no_coinciden(self):
+        self.assertEqual(self.titulos("lab"), [])

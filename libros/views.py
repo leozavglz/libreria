@@ -1,13 +1,29 @@
 # libros/views.py
-from django.contrib import messages  # nuevo
+from decimal import Decimal, InvalidOperation
+
+from django.contrib import messages
 from django.contrib.auth.mixins import (
     LoginRequiredMixin,
     PermissionRequiredMixin,
     UserPassesTestMixin,
 )
 from django.contrib.messages.views import SuccessMessageMixin
-from django.db.models import Avg, ProtectedError, Q
-from django.shortcuts import get_object_or_404, redirect  # cambia
+from django.contrib.postgres.lookups import Unaccent  # nuevo
+from django.contrib.postgres.search import (  # nuevo
+    SearchQuery,  # nuevo
+    SearchRank,  # nuevo
+    SearchVector,  # nuevo
+)  # nuevo
+from django.db.models import (
+    Avg,
+    Exists,
+    F,
+    OuterRef,
+    ProtectedError,
+    Q,
+    Value,
+)  # cambia
+from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse_lazy
 from django.views.generic import (
     CreateView,
@@ -21,7 +37,6 @@ from ordenes.models import Orden
 
 from .forms import FormularioResena
 from .models import Libro, Resena
-from decimal import Decimal, InvalidOperation  # nuevo
 
 
 class VistaListaLibros(ListView):
@@ -40,36 +55,54 @@ class VistaBusqueda(ListView):
     template_name = "libros/busqueda.html"
     paginate_by = 10
 
-    def leer_maximo(self):  # nuevo
-        try:  # nuevo
-            maximo = Decimal(self.request.GET.get("max", "").strip())  # nuevo
-            maximo = maximo.quantize(Decimal("0.01"))  # nuevo
-        except InvalidOperation:  # nuevo
-            return None  # nuevo
-        if not maximo.is_finite() or maximo < 0:  # nuevo
-            return None  # nuevo
-        return maximo  # nuevo
+    def leer_maximo(self):
+        try:
+            maximo = Decimal(self.request.GET.get("max", "").strip())
+            maximo = maximo.quantize(Decimal("0.01"))
+        except InvalidOperation:
+            return None
+        if not maximo.is_finite() or maximo < 0:
+            return None
+        return maximo
 
     def get_queryset(self):
         self.consulta = self.request.GET.get("q", "").strip()
-        self.maximo = self.leer_maximo()  # nuevo
-        if not self.consulta and self.maximo is None:  # cambia
+        self.maximo = self.leer_maximo()
+        if not self.consulta and self.maximo is None:
             return Libro.objects.none()
-        libros = Libro.objects.all()  # nuevo
+        libros = Libro.objects.all()
         if self.consulta:
-            libros = libros.filter(
-                Q(titulo__unaccent__icontains=self.consulta)
-                | Q(autor__unaccent__icontains=self.consulta)
-                | Q(resenas__comentario__unaccent__icontains=self.consulta)  # nuevo
-            ).distinct()  # nuevo
-        if self.maximo is not None:  # nuevo
-            libros = libros.filter(precio__lte=self.maximo)  # nuevo
-        return libros  # nuevo
+            consulta = SearchQuery(  # nuevo
+                Unaccent(Value(self.consulta)),  # nuevo
+                config="spanish",  # nuevo
+                search_type="websearch",  # nuevo
+            )  # nuevo
+            vector = SearchVector(  # nuevo
+                Unaccent("titulo"), weight="A", config="spanish"  # nuevo
+            ) + SearchVector(
+                Unaccent("autor"), weight="B", config="spanish"
+            )  # nuevo
+            resenas = Resena.objects.annotate(  # nuevo
+                busqueda=SearchVector(Unaccent("comentario"), config="spanish")  # nuevo
+            ).filter(
+                libro=OuterRef("pk"), busqueda=consulta
+            )  # nuevo
+            libros = (  # nuevo
+                libros.annotate(  # nuevo
+                    busqueda=vector,  # nuevo
+                    relevancia=SearchRank(F("busqueda"), consulta),  # nuevo
+                )  # nuevo
+                .filter(Q(busqueda=consulta) | Exists(resenas))  # nuevo
+                .order_by("-relevancia", "titulo")  # nuevo
+            )  # nuevo
+        if self.maximo is not None:
+            libros = libros.filter(precio__lte=self.maximo)
+        return libros
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["consulta"] = self.consulta
-        context["maximo"] = self.maximo  # nuevo
+        context["maximo"] = self.maximo
         parametros = self.request.GET.copy()
         parametros.pop("page", None)
         context["querystring"] = parametros.urlencode()
@@ -168,12 +201,12 @@ class VistaEliminarLibro(PermissionRequiredMixin, SuccessMessageMixin, DeleteVie
     success_message = "Se eliminó el libro."
     permission_required = "libros.delete_libro"
 
-    def form_valid(self, form):  # nuevo
-        try:  # nuevo
-            return super().form_valid(form)  # nuevo
-        except ProtectedError:  # nuevo
-            messages.error(  # nuevo
-                self.request,  # nuevo
-                "No se puede eliminar este libro porque ya tiene compras registradas.",  # nuevo
-            )  # nuevo
-            return redirect(self.object)  # nuevo
+    def form_valid(self, form):
+        try:
+            return super().form_valid(form)
+        except ProtectedError:
+            messages.error(
+                self.request,
+                "No se puede eliminar este libro porque ya tiene compras registradas.",
+            )
+            return redirect(self.object)
