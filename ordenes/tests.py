@@ -13,6 +13,7 @@ from django.utils.http import urlencode
 from django.core import mail
 from django.contrib.auth.models import Permission  # nuevo
 
+
 from libros.models import Libro
 
 from .models import Orden
@@ -265,3 +266,26 @@ class PruebasCancelarOrdenes(TestCase):
         self.client.force_login(self.lectora)
         respuesta = self.client.get(reverse("mis_ordenes"))
         self.assertContains(respuesta, "Cancelada")
+
+
+class PruebasConsultasMisOrdenes(TestCase):  # nuevo
+    @classmethod
+    def setUpTestData(cls):
+        cls.comprador = get_user_model().objects.create_user(
+            username="comprador",
+            email="comprador@ejemplo.mx",
+            password="Clave-segura-2026",
+        )
+        for n in range(3):
+            libro = Libro.objects.create(
+                titulo=f"Libro {n}", autor="Autor", precio="100.00"
+            )
+            Orden.objects.create(
+                comprador=cls.comprador, libro=libro, precio=libro.precio
+            )
+
+    def test_mis_compras_con_consultas_fijas(self):
+        self.client.force_login(self.comprador)
+        with self.assertNumQueries(3):
+            respuesta = self.client.get(reverse("mis_ordenes"))
+        self.assertContains(respuesta, "Libro 2")
