@@ -21,9 +21,9 @@
       {% if libro.muestra %}
         <a href="{{ libro.muestra.url }}" class="btn btn-outline-secondary btn-sm">Leer el primer capítulo (PDF)</a>
       {% endif %}
-      {% if user.is_staff %}  <!-- nuevo -->
-        <a href="{% url 'editar_libro' libro.pk %}" class="btn btn-outline-primary btn-sm">Editar libro</a>  <!-- nuevo -->
-      {% endif %}  <!-- nuevo -->
+      {% if perms.libros.change_libro %}
+        <a href="{% url 'editar_libro' libro.pk %}" class="btn btn-outline-primary btn-sm">Editar libro</a>
+      {% endif %}
     </div>
   </div>
 
@@ -42,6 +42,9 @@
         <p class="mb-1">{{ resena.comentario }}</p>
         <small class="text-body-secondary">{{ resena.autor.username }} · {{ resena.fecha|date:"d/m/Y" }}</small>
         {% if resena.autor == user %}<a href="{% url 'editar_resena' resena.pk %}" class="ms-2">Editar</a>{% endif %}
+        {% if resena.autor == user or perms.libros.moderar_resenas %}
+          <a href="{% url 'eliminar_resena' resena.pk %}" class="btn btn-sm btn-outline-danger float-end">Eliminar</a>
+        {% endif %}
       </div>
     </div>
   {% empty %}

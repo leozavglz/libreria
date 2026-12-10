@@ -1,8 +1,19 @@
 # libros/views.py
-from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
+from django.contrib.auth.mixins import (
+    LoginRequiredMixin,
+    PermissionRequiredMixin,
+    UserPassesTestMixin,
+)
+from django.contrib.messages.views import SuccessMessageMixin  # nuevo
 from django.db.models import Avg
 from django.shortcuts import get_object_or_404
-from django.views.generic import CreateView, DetailView, ListView, UpdateView
+from django.views.generic import (  # cambia
+    CreateView,
+    DeleteView,  # nuevo
+    DetailView,
+    ListView,
+    UpdateView,
+)
 
 from .forms import FormularioResena
 from .models import Libro, Resena
@@ -67,19 +78,32 @@ class VistaEditarResena(LoginRequiredMixin, UserPassesTestMixin, UpdateView):
         return self.get_object().autor == self.request.user
 
 
-class VistaNuevoLibro(LoginRequiredMixin, UserPassesTestMixin, CreateView):
+class VistaEliminarResena(  # nuevo
+    LoginRequiredMixin, UserPassesTestMixin, SuccessMessageMixin, DeleteView  # nuevo
+):  # nuevo
+    model = Resena  # nuevo
+    template_name = "libros/eliminar_resena.html"  # nuevo
+    success_message = "Se eliminó la reseña."  # nuevo
+
+    def test_func(self):  # nuevo
+        usuario = self.request.user  # nuevo
+        return self.get_object().autor == usuario or usuario.has_perm(  # nuevo
+            "libros.moderar_resenas"  # nuevo
+        )  # nuevo
+
+    def get_success_url(self):  # nuevo
+        return self.object.libro.get_absolute_url()  # nuevo
+
+
+class VistaNuevoLibro(PermissionRequiredMixin, CreateView):
     model = Libro
     fields = ["titulo", "autor", "precio", "portada", "muestra"]
     template_name = "libros/nuevo_libro.html"
-
-    def test_func(self):
-        return self.request.user.is_staff
+    permission_required = "libros.add_libro"
 
 
-class VistaEditarLibro(LoginRequiredMixin, UserPassesTestMixin, UpdateView):  # nuevo
-    model = Libro  # nuevo
-    fields = ["titulo", "autor", "precio", "portada", "muestra"]  # nuevo
-    template_name = "libros/editar_libro.html"  # nuevo
-
-    def test_func(self):  # nuevo
-        return self.request.user.is_staff  # nuevo
+class VistaEditarLibro(PermissionRequiredMixin, UpdateView):
+    model = Libro
+    fields = ["titulo", "autor", "precio", "portada", "muestra"]
+    template_name = "libros/editar_libro.html"
+    permission_required = "libros.change_libro"

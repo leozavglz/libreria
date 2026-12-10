@@ -1,16 +1,17 @@
 # libros/tests.py
-import io  # nuevo
-import os  # nuevo
-import shutil  # nuevo
-import tempfile  # nuevo
+import io
+import os
+import shutil
+import tempfile
 
 from django.contrib.auth import get_user_model
-from django.core.files.uploadedfile import SimpleUploadedFile  # nuevo
+from django.contrib.auth.models import Group, Permission  # nuevo
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError, transaction
-from django.test import TestCase, override_settings  # nuevo
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils.http import urlencode
-from PIL import Image  # nuevo
+from PIL import Image
 
 from .models import Libro, Resena
 
@@ -60,11 +61,11 @@ class PruebasLibros(TestCase):
         respuesta = self.client.get("/libros/12345678-1234-1234-1234-123456789012/")
         self.assertEqual(respuesta.status_code, 404)
 
-    def test_libro_sin_portada_usa_imagen_generica(self):  # nuevo
-        respuesta = self.client.get(reverse("lista_libros"))  # nuevo
-        self.assertContains(respuesta, "img/sin-portada.svg")  # nuevo
-        respuesta = self.client.get(self.libro.get_absolute_url())  # nuevo
-        self.assertContains(respuesta, "img/sin-portada.svg")  # nuevo
+    def test_libro_sin_portada_usa_imagen_generica(self):
+        respuesta = self.client.get(reverse("lista_libros"))
+        self.assertContains(respuesta, "img/sin-portada.svg")
+        respuesta = self.client.get(self.libro.get_absolute_url())
+        self.assertContains(respuesta, "img/sin-portada.svg")
 
 
 class PruebasResenas(TestCase):
@@ -166,28 +167,32 @@ class PruebasRestriccionResena(TestCase):
         self.assertEqual(Resena.objects.count(), 1)
 
 
-MEDIA_DE_PRUEBA = tempfile.mkdtemp()  # nuevo
+MEDIA_DE_PRUEBA = tempfile.mkdtemp()
 
 
-def imagen_de_prueba(nombre="portada.jpg"):  # nuevo
-    archivo = io.BytesIO()  # nuevo
-    Image.new("RGB", (40, 60), "brown").save(archivo, "JPEG")  # nuevo
-    return SimpleUploadedFile(
-        nombre, archivo.getvalue(), content_type="image/jpeg"
-    )  # nuevo
+def imagen_de_prueba(nombre="portada.jpg"):
+    archivo = io.BytesIO()
+    Image.new("RGB", (40, 60), "brown").save(archivo, "JPEG")
+    return SimpleUploadedFile(nombre, archivo.getvalue(), content_type="image/jpeg")
 
 
-@override_settings(MEDIA_ROOT=MEDIA_DE_PRUEBA)  # nuevo
-class PruebasPortadas(TestCase):  # nuevo
+@override_settings(MEDIA_ROOT=MEDIA_DE_PRUEBA)
+class PruebasPortadas(TestCase):
     @classmethod
     def setUpTestData(cls):
         Usuario = get_user_model()
-        cls.empleada = Usuario.objects.create_user(
+        cls.empleada = Usuario.objects.create_user(  # cambia (sin is_staff)
             username="empleada",
             email="empleada@ejemplo.mx",
             password="Clave-segura-2026",
-            is_staff=True,
         )
+        catalogo = Group.objects.create(name="Catálogo")  # nuevo
+        catalogo.permissions.add(  # nuevo
+            *Permission.objects.filter(  # nuevo
+                codename__in=["add_libro", "change_libro", "view_libro"]  # nuevo
+            )  # nuevo
+        )  # nuevo
+        cls.empleada.groups.add(catalogo)  # nuevo
         cls.lector = Usuario.objects.create_user(
             username="lector", email="lector@ejemplo.mx", password="Clave-segura-2026"
         )
@@ -203,7 +208,7 @@ class PruebasPortadas(TestCase):  # nuevo
         super().tearDownClass()
         shutil.rmtree(MEDIA_DE_PRUEBA, ignore_errors=True)
 
-    def test_solo_el_personal_agrega_libros(self):
+    def test_sin_permiso_no_agrega_libros(self):  # cambia el nombre
         self.client.force_login(self.lector)
         respuesta = self.client.get(self.url)
         self.assertEqual(respuesta.status_code, 403)
@@ -239,44 +244,38 @@ class PruebasPortadas(TestCase):  # nuevo
         respuesta = self.client.post(self.url, {**self.datos, "portada": grande})
         self.assertContains(respuesta, "La portada no puede pesar más de 2 MB.")
 
-    def test_agregar_libro_con_muestra_pdf(self):  # nuevo
-        self.client.force_login(self.empleada)  # nuevo
-        pdf = SimpleUploadedFile(  # nuevo
-            "capitulo.pdf",  # nuevo
-            b"%PDF-1.4\n%contenido de prueba",  # nuevo
-            content_type="application/pdf",  # nuevo
-        )  # nuevo
-        self.client.post(self.url, {**self.datos, "muestra": pdf})  # nuevo
-        libro = Libro.objects.get(titulo="Balún Canán")  # nuevo
-        self.assertTrue(libro.muestra.name.startswith("muestras/"))  # nuevo
-        respuesta = self.client.get(libro.get_absolute_url())  # nuevo
-        self.assertContains(respuesta, libro.muestra.url)  # nuevo
-
-    def test_rechaza_muestra_con_otra_extension(self):  # nuevo
-        self.client.force_login(self.empleada)  # nuevo
-        texto = SimpleUploadedFile(  # nuevo
-            "capitulo.txt", b"%PDF-1.4", content_type="text/plain"  # nuevo
-        )  # nuevo
-        respuesta = self.client.post(
-            self.url, {**self.datos, "muestra": texto}
-        )  # nuevo
-        self.assertEqual(respuesta.status_code, 200)  # nuevo
-        self.assertFalse(Libro.objects.exists())  # nuevo
-
-    def test_rechaza_pdf_falso_aunque_la_extension_sea_pdf(self):  # nuevo
-        self.client.force_login(self.empleada)  # nuevo
-        falso = SimpleUploadedFile(  # nuevo
+    def test_agregar_libro_con_muestra_pdf(self):
+        self.client.force_login(self.empleada)
+        pdf = SimpleUploadedFile(
             "capitulo.pdf",
-            b"esto no es un pdf",
-            content_type="application/pdf",  # nuevo
-        )  # nuevo
-        respuesta = self.client.post(
-            self.url, {**self.datos, "muestra": falso}
-        )  # nuevo
-        self.assertContains(respuesta, "El archivo no es un PDF válido.")  # nuevo
-        self.assertFalse(Libro.objects.exists())  # nuevo
+            b"%PDF-1.4\n%contenido de prueba",
+            content_type="application/pdf",
+        )
+        self.client.post(self.url, {**self.datos, "muestra": pdf})
+        libro = Libro.objects.get(titulo="Balún Canán")
+        self.assertTrue(libro.muestra.name.startswith("muestras/"))
+        respuesta = self.client.get(libro.get_absolute_url())
+        self.assertContains(respuesta, libro.muestra.url)
 
-    def test_solo_el_personal_edita_libros(self):  # nuevo
+    def test_rechaza_muestra_con_otra_extension(self):
+        self.client.force_login(self.empleada)
+        texto = SimpleUploadedFile(
+            "capitulo.txt", b"%PDF-1.4", content_type="text/plain"
+        )
+        respuesta = self.client.post(self.url, {**self.datos, "muestra": texto})
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertFalse(Libro.objects.exists())
+
+    def test_rechaza_pdf_falso_aunque_la_extension_sea_pdf(self):
+        self.client.force_login(self.empleada)
+        falso = SimpleUploadedFile(
+            "capitulo.pdf", b"esto no es un pdf", content_type="application/pdf"
+        )
+        respuesta = self.client.post(self.url, {**self.datos, "muestra": falso})
+        self.assertContains(respuesta, "El archivo no es un PDF válido.")
+        self.assertFalse(Libro.objects.exists())
+
+    def test_sin_permiso_no_edita_libros(self):  # cambia el nombre
         libro = Libro.objects.create(
             titulo="Aura", autor="Carlos Fuentes", precio="159.00"
         )
@@ -288,7 +287,7 @@ class PruebasPortadas(TestCase):  # nuevo
         libro.refresh_from_db()
         self.assertEqual(libro.titulo, "Aura")
 
-    def test_editar_libro_cambia_los_datos(self):  # nuevo
+    def test_editar_libro_cambia_los_datos(self):
         libro = Libro.objects.create(
             titulo="Aura", autor="Carlos Fuentes", precio="159.00"
         )
@@ -305,7 +304,7 @@ class PruebasPortadas(TestCase):  # nuevo
         self.assertEqual(libro.titulo, "Aura (nueva edición)")
         self.assertEqual(str(libro.precio), "175.00")
 
-    def test_cambiar_la_portada_no_borra_el_archivo_anterior(self):  # nuevo
+    def test_cambiar_la_portada_no_borra_el_archivo_anterior(self):
         libro = Libro.objects.create(
             titulo="Aura",
             autor="Carlos Fuentes",
@@ -324,6 +323,70 @@ class PruebasPortadas(TestCase):  # nuevo
         self.client.post(url, datos)
         libro.refresh_from_db()
         self.assertNotEqual(libro.portada.path, ruta_vieja)
-        self.assertTrue(
-            os.path.exists(ruta_vieja)
-        )  # el archivo viejo sigue en el disco
+        self.assertTrue(os.path.exists(ruta_vieja))
+
+
+class PruebasPermisos(TestCase):  # nuevo
+    @classmethod
+    def setUpTestData(cls):
+        Usuario = get_user_model()
+        cls.autora = Usuario.objects.create_user(
+            username="autora", email="autora@ejemplo.mx", password="Clave-segura-2026"
+        )
+        cls.otro = Usuario.objects.create_user(
+            username="otro", email="otro@ejemplo.mx", password="Clave-segura-2026"
+        )
+        cls.moderadora = Usuario.objects.create_user(
+            username="moderadora",
+            email="moderadora@ejemplo.mx",
+            password="Clave-segura-2026",
+        )
+        cls.moderadora.user_permissions.add(
+            Permission.objects.get(codename="moderar_resenas")
+        )
+        cls.libro = Libro.objects.create(
+            titulo="Aura", autor="Carlos Fuentes", precio="159.00"
+        )
+        cls.resena = Resena.objects.create(
+            libro=cls.libro,
+            autor=cls.autora,
+            calificacion=4,
+            comentario="Breve y extraña.",
+        )
+        cls.url = reverse("eliminar_resena", args=[cls.resena.pk])
+
+    def test_anonimo_va_al_login(self):
+        respuesta = self.client.get(reverse("nuevo_libro"))
+        url_login = (
+            f"{reverse('account_login')}?{urlencode({'next': reverse('nuevo_libro')})}"
+        )
+        self.assertRedirects(respuesta, url_login)
+
+    def test_permiso_propio(self):
+        self.assertTrue(self.moderadora.has_perm("libros.moderar_resenas"))
+        self.assertFalse(self.otro.has_perm("libros.moderar_resenas"))
+
+    def test_otro_lector_no_ve_ni_puede_eliminar(self):
+        self.client.force_login(self.otro)
+        respuesta = self.client.get(self.libro.get_absolute_url())
+        self.assertNotContains(respuesta, self.url)
+        respuesta = self.client.post(self.url)
+        self.assertEqual(respuesta.status_code, 403)
+        self.assertTemplateUsed(respuesta, "403.html")
+        self.assertTrue(Resena.objects.exists())
+
+    def test_la_autora_elimina_su_resena(self):
+        self.client.force_login(self.autora)
+        respuesta = self.client.get(self.libro.get_absolute_url())
+        self.assertContains(respuesta, self.url)
+        respuesta = self.client.post(self.url, follow=True)
+        self.assertRedirects(respuesta, self.libro.get_absolute_url())
+        self.assertContains(respuesta, "Se eliminó la reseña.")
+        self.assertFalse(Resena.objects.exists())
+
+    def test_la_moderadora_elimina_cualquier_resena(self):
+        self.client.force_login(self.moderadora)
+        respuesta = self.client.get(self.url)
+        self.assertContains(respuesta, "Breve y extraña.")
+        self.client.post(self.url)
+        self.assertFalse(Resena.objects.exists())

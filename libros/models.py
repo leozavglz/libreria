@@ -34,9 +34,9 @@ class Libro(models.Model):
         upload_to="portadas/", blank=True, validators=[validar_tamano_portada]  # nuevo
     )
 
-    muestra = models.FileField(  
-        upload_to="muestras/",  
-        blank=True, 
+    muestra = models.FileField(
+        upload_to="muestras/",
+        blank=True,
         validators=[FileExtensionValidator(["pdf"]), validar_es_pdf],  # nuevo
     )
 
@@ -68,6 +68,7 @@ class Resena(models.Model):
         ordering = ["-fecha"]
         verbose_name = "reseña"
         verbose_name_plural = "reseñas"
+        permissions = [("moderar_resenas", "Puede moderar reseñas")]  # nuevo
         constraints = [
             models.UniqueConstraint(
                 fields=["libro", "autor"], name="una_resena_por_lector"
