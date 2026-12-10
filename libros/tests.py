@@ -539,7 +539,7 @@ class PruebasCrearGrupos(TestCase):  # nuevo
     def test_se_puede_correr_varias_veces(self):
         self.assertIn("Creado: Catálogo", self.correr())
         self.assertIn("Actualizado: Catálogo", self.correr())
-        self.assertEqual(Group.objects.count(), 2)
+        self.assertEqual(Group.objects.count(), 3)
 
     def test_corrige_permisos_de_mas(self):
         self.correr()
@@ -547,3 +547,11 @@ class PruebasCrearGrupos(TestCase):  # nuevo
         moderacion.permissions.add(Permission.objects.get(codename="delete_libro"))
         self.correr()
         self.assertEqual(moderacion.permissions.count(), 1)
+
+    def test_ventas_puede_ver_y_cancelar_ordenes(self):  # nuevo
+        self.correr()  # nuevo
+        ventas = Group.objects.get(name="Ventas")  # nuevo
+        self.assertEqual(  # nuevo
+            set(ventas.permissions.values_list("codename", flat=True)),  # nuevo
+            {"view_orden", "cancelar_ordenes"},  # nuevo
+        )  # nuevo

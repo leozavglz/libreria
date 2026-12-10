@@ -10,7 +10,8 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils.http import urlencode
-from django.core import mail  # nuevo
+from django.core import mail
+from django.contrib.auth.models import Permission  # nuevo
 
 from libros.models import Libro
 
@@ -193,3 +194,74 @@ class PruebasOrdenes(TestCase):
         self.assertEqual(orden.estado, Orden.Estado.PAGADA)
         self.assertIsNotNone(orden.fecha_pago)
         self.assertEqual(len(mail.outbox), 1)
+
+
+class PruebasCancelarOrdenes(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        Usuario = get_user_model()
+        cls.lectora = Usuario.objects.create_user(
+            username="lectora", email="lectora@ejemplo.mx", password="Clave-segura-2026"
+        )
+        cls.vendedora = Usuario.objects.create_user(
+            username="vendedora",
+            email="vendedora@ejemplo.mx",
+            password="Clave-segura-2026",
+            is_staff=True,
+        )
+        cls.vendedora.user_permissions.add(
+            *Permission.objects.filter(codename__in=["view_orden", "cancelar_ordenes"])
+        )
+        cls.visor = Usuario.objects.create_user(
+            username="visor",
+            email="visor@ejemplo.mx",
+            password="Clave-segura-2026",
+            is_staff=True,
+        )
+        cls.visor.user_permissions.add(Permission.objects.get(codename="view_orden"))
+        cls.libro = Libro.objects.create(
+            titulo="Aura", autor="Carlos Fuentes", precio="159.00"
+        )
+        cls.url = reverse("admin:ordenes_orden_changelist")
+
+    def crear_orden(self, estado):
+        return Orden.objects.create(
+            comprador=self.lectora, libro=self.libro, precio="159.00", estado=estado
+        )
+
+    def cancelar(self, *ordenes):
+        return self.client.post(
+            self.url,
+            {
+                "action": "cancelar_pendientes",
+                "_selected_action": [orden.pk for orden in ordenes],
+            },
+            follow=True,
+        )
+
+    def test_con_permiso_cancela_pendientes_y_respeta_las_pagadas(self):
+        pendiente = self.crear_orden(Orden.Estado.PENDIENTE)
+        pagada = self.crear_orden(Orden.Estado.PAGADA)
+        self.client.force_login(self.vendedora)
+        respuesta = self.cancelar(pendiente, pagada)
+        pendiente.refresh_from_db()
+        pagada.refresh_from_db()
+        self.assertEqual(pendiente.estado, Orden.Estado.CANCELADA)
+        self.assertEqual(pagada.estado, Orden.Estado.PAGADA)
+        self.assertContains(respuesta, "Órdenes canceladas: 1.")
+        self.assertContains(respuesta, "1 no se cancelaron")
+
+    def test_sin_permiso_no_ve_ni_puede_usar_la_accion(self):
+        pendiente = self.crear_orden(Orden.Estado.PENDIENTE)
+        self.client.force_login(self.visor)
+        pagina = self.client.get(self.url)
+        self.assertNotContains(pagina, "cancelar_pendientes")
+        self.cancelar(pendiente)
+        pendiente.refresh_from_db()
+        self.assertEqual(pendiente.estado, Orden.Estado.PENDIENTE)
+
+    def test_mis_compras_muestra_la_orden_cancelada(self):
+        self.crear_orden(Orden.Estado.CANCELADA)
+        self.client.force_login(self.lectora)
+        respuesta = self.client.get(reverse("mis_ordenes"))
+        self.assertContains(respuesta, "Cancelada")

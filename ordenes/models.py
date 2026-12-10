@@ -11,6 +11,7 @@ class Orden(models.Model):
     class Estado(models.TextChoices):
         PENDIENTE = "pendiente", "Pendiente"
         PAGADA = "pagada", "Pagada"
+        CANCELADA = "cancelada", "Cancelada"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     comprador = models.ForeignKey(
@@ -27,6 +28,7 @@ class Orden(models.Model):
         ordering = ["-creada"]
         verbose_name = "orden"
         verbose_name_plural = "órdenes"
+        permissions = [("cancelar_ordenes", "Puede cancelar órdenes")]
 
     def __str__(self):
         return f"{self.libro} · {self.comprador}"

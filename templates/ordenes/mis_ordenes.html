@@ -18,10 +18,12 @@
           <td>
             {% if orden.estado == "pagada" %}
               <span class="badge text-bg-success">Pagada</span>
+            {% elif orden.estado == "cancelada" %}
+              <span class="badge text-bg-danger">Cancelada</span>
             {% else %}
               <span class="badge text-bg-secondary">Pendiente</span>
             {% endif %}
-          </td>
+         </td>
         </tr>
       {% empty %}
         <tr><td colspan="4">Todavía no has comprado ningún libro.</td></tr>
