@@ -652,3 +652,42 @@ class PruebasPaginacionBusqueda(TestCase):
     def test_los_enlaces_conservan_el_precio_maximo(self):  # nuevo
         respuesta = self.client.get(self.url, {"q": "novela", "max": "150"})  # nuevo
         self.assertContains(respuesta, "?q=novela&amp;max=150&page=2")  # nuevo
+
+
+class PruebasBusquedaEnResenas(TestCase):  # nuevo
+    @classmethod
+    def setUpTestData(cls):
+        Usuario = get_user_model()
+        lectores = [
+            Usuario.objects.create_user(
+                username=f"lector{n}",
+                email=f"lector{n}@ejemplo.mx",
+                password="Clave-segura-2026",
+            )
+            for n in range(2)
+        ]
+        aura = Libro.objects.create(
+            titulo="Aura", autor="Carlos Fuentes", precio="159.00"
+        )
+        Libro.objects.create(titulo="Pedro Páramo", autor="Juan Rulfo", precio="189.00")
+        for lector in lectores:
+            Resena.objects.create(
+                libro=aura,
+                autor=lector,
+                calificacion=4,
+                comentario="Una historia inquietante y extraña.",
+            )
+        cls.url = reverse("busqueda")
+
+    def test_encuentra_el_libro_por_el_texto_de_una_resena(self):
+        respuesta = self.client.get(self.url, {"q": "INQUIETANTE"})
+        self.assertContains(respuesta, "Aura")
+        self.assertNotContains(respuesta, "Pedro Páramo")
+
+    def test_ignora_acentos_en_las_resenas(self):
+        respuesta = self.client.get(self.url, {"q": "extrana"})
+        self.assertContains(respuesta, "Aura")
+
+    def test_un_libro_con_varias_resenas_que_coinciden_sale_una_sola_vez(self):
+        respuesta = self.client.get(self.url, {"q": "historia"})
+        self.assertEqual(len(respuesta.context["libros"]), 1)

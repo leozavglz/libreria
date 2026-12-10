@@ -56,11 +56,12 @@ class VistaBusqueda(ListView):
         if not self.consulta and self.maximo is None:  # cambia
             return Libro.objects.none()
         libros = Libro.objects.all()  # nuevo
-        if self.consulta:  # nuevo
-            libros = libros.filter(  # nuevo
-                Q(titulo__unaccent__icontains=self.consulta)  # nuevo
-                | Q(autor__unaccent__icontains=self.consulta)  # nuevo
-            )  # nuevo
+        if self.consulta:
+            libros = libros.filter(
+                Q(titulo__unaccent__icontains=self.consulta)
+                | Q(autor__unaccent__icontains=self.consulta)
+                | Q(resenas__comentario__unaccent__icontains=self.consulta)  # nuevo
+            ).distinct()  # nuevo
         if self.maximo is not None:  # nuevo
             libros = libros.filter(precio__lte=self.maximo)  # nuevo
         return libros  # nuevo

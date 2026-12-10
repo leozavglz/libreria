@@ -13,8 +13,8 @@
       {% for libro in libros %}
         {% include "libros/_libro.html" %}
       {% empty %}
-        <p>  <!-- cambia -->
-          No encontramos libros{% if consulta %} con «{{ consulta }}» en el título o el autor{% endif %}{% if maximo is not None %} de hasta ${{ maximo }}{% endif %}.
+        <p>
+          No encontramos libros{% if consulta %} con «{{ consulta }}» en el título, el autor o las reseñas{% endif %}{% if maximo is not None %} de hasta ${{ maximo }}{% endif %}.
         </p>
       {% endfor %}
     </div>
