@@ -6,7 +6,7 @@ from django.contrib.auth.mixins import (
     UserPassesTestMixin,
 )
 from django.contrib.messages.views import SuccessMessageMixin
-from django.db.models import Avg, ProtectedError  # cambia
+from django.db.models import Avg, ProtectedError, Q
 from django.shortcuts import get_object_or_404, redirect  # cambia
 from django.urls import reverse_lazy
 from django.views.generic import (
@@ -32,6 +32,25 @@ class VistaListaLibros(ListView):
         return Libro.objects.annotate(promedio=Avg("resenas__calificacion")).order_by(
             "titulo"
         )
+
+
+class VistaBusqueda(ListView):  # nuevo
+    context_object_name = "libros"  # nuevo
+    template_name = "libros/busqueda.html"  # nuevo
+
+    def get_queryset(self):  # nuevo
+        self.consulta = self.request.GET.get("q", "").strip()  # nuevo
+        if not self.consulta:  # nuevo
+            return Libro.objects.none()  # nuevo
+        return Libro.objects.filter(  # nuevo
+            Q(titulo__unaccent__icontains=self.consulta)
+            | Q(autor__unaccent__icontains=self.consulta)
+        )  # nuevo
+
+    def get_context_data(self, **kwargs):  # nuevo
+        context = super().get_context_data(**kwargs)  # nuevo
+        context["consulta"] = self.consulta  # nuevo
+        return context  # nuevo
 
 
 class VistaDetalleLibro(DetailView):

@@ -1,0 +1,20 @@
+<!-- templates/libros/busqueda.html -->
+{% extends "_base.html" %}
+
+{% block titulo %}Buscar: {{ consulta }}{% endblock titulo %}
+
+{% block contenido %}
+  {% if consulta %}
+    <h1 class="h3 mb-4">Resultados para «{{ consulta }}»</h1>
+    <div class="list-group">
+      {% for libro in libros %}
+        {% include "libros/_libro.html" %}
+      {% empty %}
+        <p>No encontramos libros con «{{ consulta }}» en el título o el autor.</p>
+      {% endfor %}
+    </div>
+  {% else %}
+    <h1 class="h3">Buscar</h1>
+    <p>Escribe parte del título o del autor en el buscador.</p>
+  {% endif %}
+{% endblock contenido %}
