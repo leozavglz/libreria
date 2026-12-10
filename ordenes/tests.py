@@ -10,6 +10,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils.http import urlencode
+from django.core import mail  # nuevo
 
 from libros.models import Libro
 
@@ -138,3 +139,23 @@ class PruebasOrdenes(TestCase):
         self.client.force_login(self.lectora)
         respuesta = self.client.get(reverse("mis_ordenes"))
         self.assertContains(respuesta, "Aura")
+
+    def test_detalle_muestra_ya_lo_compraste_solo_si_esta_pagada(self):
+        orden = self.crear_orden()
+        self.client.force_login(self.lectora)
+        respuesta = self.client.get(self.libro.get_absolute_url())
+        self.assertContains(respuesta, "Comprar")
+        self.assertNotContains(respuesta, "Ya lo compraste")
+        orden.estado = Orden.Estado.PAGADA
+        orden.save()
+        respuesta = self.client.get(self.libro.get_absolute_url())
+        self.assertContains(respuesta, "Ya lo compraste")
+
+    def test_webhook_envia_un_solo_correo_aunque_el_evento_se_repita(self):
+        self.crear_orden()
+        cuerpo = self.evento_pagado()
+        self.enviar_evento(cuerpo, firmar(cuerpo))
+        self.enviar_evento(cuerpo, firmar(cuerpo))
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["lectora@ejemplo.mx"])
+        self.assertIn("Aura", mail.outbox[0].body)

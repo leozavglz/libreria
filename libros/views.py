@@ -4,20 +4,22 @@ from django.contrib.auth.mixins import (
     PermissionRequiredMixin,
     UserPassesTestMixin,
 )
-from django.contrib.messages.views import SuccessMessageMixin  # nuevo
+from django.contrib.messages.views import SuccessMessageMixin
 from django.db.models import Avg
 from django.shortcuts import get_object_or_404
-from django.views.generic import (  # cambia
+from django.urls import reverse_lazy
+from django.views.generic import (
     CreateView,
-    DeleteView,  # nuevo
+    DeleteView,
     DetailView,
     ListView,
     UpdateView,
 )
 
+from ordenes.models import Orden  # nuevo
+
 from .forms import FormularioResena
 from .models import Libro, Resena
-from django.urls import reverse_lazy
 
 
 class VistaListaLibros(ListView):
@@ -42,6 +44,12 @@ class VistaDetalleLibro(DetailView):
             self.request.user.is_authenticated
             and self.object.resenas.filter(autor=self.request.user).exists()
         )
+        context["ya_compro"] = (  # nuevo
+            self.request.user.is_authenticated  # nuevo
+            and self.object.ordenes.filter(  # nuevo
+                comprador=self.request.user, estado=Orden.Estado.PAGADA  # nuevo
+            ).exists()  # nuevo
+        )  # nuevo
         context["form"] = FormularioResena()
         return context
 
@@ -79,21 +87,21 @@ class VistaEditarResena(LoginRequiredMixin, UserPassesTestMixin, UpdateView):
         return self.get_object().autor == self.request.user
 
 
-class VistaEliminarResena(  # nuevo
-    LoginRequiredMixin, UserPassesTestMixin, SuccessMessageMixin, DeleteView  # nuevo
-):  # nuevo
-    model = Resena  # nuevo
-    template_name = "libros/eliminar_resena.html"  # nuevo
-    success_message = "Se eliminó la reseña."  # nuevo
+class VistaEliminarResena(
+    LoginRequiredMixin, UserPassesTestMixin, SuccessMessageMixin, DeleteView
+):
+    model = Resena
+    template_name = "libros/eliminar_resena.html"
+    success_message = "Se eliminó la reseña."
 
-    def test_func(self):  # nuevo
-        usuario = self.request.user  # nuevo
-        return self.get_object().autor == usuario or usuario.has_perm(  # nuevo
-            "libros.moderar_resenas"  # nuevo
-        )  # nuevo
+    def test_func(self):
+        usuario = self.request.user
+        return self.get_object().autor == usuario or usuario.has_perm(
+            "libros.moderar_resenas"
+        )
 
-    def get_success_url(self):  # nuevo
-        return self.object.libro.get_absolute_url()  # nuevo
+    def get_success_url(self):
+        return self.object.libro.get_absolute_url()
 
 
 class VistaNuevoLibro(PermissionRequiredMixin, CreateView):

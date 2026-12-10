@@ -1,7 +1,10 @@
 # ordenes/views.py
+import logging  # nuevo
+
 import stripe
 from django.conf import settings
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.core.mail import send_mail  # nuevo
 from django.http import HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
@@ -15,9 +18,27 @@ from libros.models import Libro
 
 from .models import Orden
 
+logger = logging.getLogger(__name__)  # nuevo
+
 
 def cliente_stripe():
     return stripe.StripeClient(settings.STRIPE_SECRET_KEY)
+
+
+def enviar_confirmacion(orden):  # nuevo
+    try:  # nuevo
+        send_mail(  # nuevo
+            "[Librería] Recibimos tu pago",  # nuevo
+            f"Hola,\n\nRecibimos tu pago de ${orden.precio} por «{orden.libro.titulo}».\n"  # nuevo
+            "Puedes ver tu compra en la sección «Mis compras» de la Librería.\n\n"  # nuevo
+            "Gracias por comprar con nosotros.",  # nuevo
+            None,  # nuevo
+            [orden.comprador.email],  # nuevo
+        )  # nuevo
+    except Exception:  # nuevo
+        logger.exception(
+            "No se pudo enviar el correo de la orden %s", orden.id
+        )  # nuevo
 
 
 class VistaComprarLibro(LoginRequiredMixin, View):
@@ -68,9 +89,14 @@ def webhook_stripe(request):
     if evento.type == "checkout.session.completed":
         sesion = evento.data.object
         if sesion.payment_status == "paid":
-            Orden.objects.filter(
+            actualizadas = Orden.objects.filter(  # cambia
                 sesion_stripe=sesion.id, estado=Orden.Estado.PENDIENTE
             ).update(estado=Orden.Estado.PAGADA, fecha_pago=timezone.now())
+            if actualizadas:  # nuevo
+                orden = Orden.objects.select_related("comprador", "libro").get(  # nuevo
+                    sesion_stripe=sesion.id  # nuevo
+                )  # nuevo
+                enviar_confirmacion(orden)  # nuevo
     return HttpResponse()
 
 
