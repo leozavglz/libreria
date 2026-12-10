@@ -34,23 +34,27 @@ class VistaListaLibros(ListView):
         )
 
 
-class VistaBusqueda(ListView):  # nuevo
-    context_object_name = "libros"  # nuevo
-    template_name = "libros/busqueda.html"  # nuevo
+class VistaBusqueda(ListView):
+    context_object_name = "libros"
+    template_name = "libros/busqueda.html"
+    paginate_by = 10  # nuevo
 
-    def get_queryset(self):  # nuevo
-        self.consulta = self.request.GET.get("q", "").strip()  # nuevo
-        if not self.consulta:  # nuevo
-            return Libro.objects.none()  # nuevo
-        return Libro.objects.filter(  # nuevo
+    def get_queryset(self):
+        self.consulta = self.request.GET.get("q", "").strip()
+        if not self.consulta:
+            return Libro.objects.none()
+        return Libro.objects.filter(
             Q(titulo__unaccent__icontains=self.consulta)
             | Q(autor__unaccent__icontains=self.consulta)
-        )  # nuevo
+        )
 
-    def get_context_data(self, **kwargs):  # nuevo
-        context = super().get_context_data(**kwargs)  # nuevo
-        context["consulta"] = self.consulta  # nuevo
-        return context  # nuevo
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["consulta"] = self.consulta
+        parametros = self.request.GET.copy()  # nuevo
+        parametros.pop("page", None)  # nuevo
+        context["querystring"] = parametros.urlencode()  # nuevo
+        return context
 
 
 class VistaDetalleLibro(DetailView):

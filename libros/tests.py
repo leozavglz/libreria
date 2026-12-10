@@ -603,3 +603,29 @@ class PruebasBusqueda(TestCase):  # nuevo
         respuesta = self.buscar("<b>hola</b>")
         self.assertContains(respuesta, "&lt;b&gt;hola&lt;/b&gt;")
         self.assertNotContains(respuesta, "<b>hola</b>")
+
+
+class PruebasPaginacionBusqueda(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        for numero in range(1, 13):
+            Libro.objects.create(
+                titulo=f"Novela {numero:02d}", autor="Autora Prueba", precio="100.00"
+            )
+        cls.url = reverse("busqueda")
+
+    def test_la_primera_pagina_trae_diez_y_enlaza_con_la_consulta(self):
+        respuesta = self.client.get(self.url, {"q": "novela"})
+        self.assertEqual(len(respuesta.context["libros"]), 10)
+        self.assertContains(respuesta, "Página 1 de 2")
+        self.assertContains(respuesta, "?q=novela&page=2")  # cambia
+
+    def test_la_segunda_pagina_conserva_la_consulta(self):
+        respuesta = self.client.get(self.url, {"q": "novela", "page": 2})
+        self.assertEqual(len(respuesta.context["libros"]), 2)
+        self.assertContains(respuesta, "Página 2 de 2")
+        self.assertContains(respuesta, "?q=novela&page=1")  # cambia
+
+    def test_el_enlace_codifica_las_consultas_con_espacios(self):
+        respuesta = self.client.get(self.url, {"q": "autora prueba"})
+        self.assertContains(respuesta, "?q=autora+prueba&page=2")  # cambia
