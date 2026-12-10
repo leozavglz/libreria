@@ -11,7 +11,7 @@
       <a href="{% url 'nuevo_libro' %}" class="btn btn-primary">Agregar libro</a>
     {% endif %}
   </div>
-  {% cache 60 lista_libros %}  <!-- nuevo -->
+  {% cache 3600 lista_libros %}  <!-- nuevo -->
     <div class="list-group">
       {% for libro in libros %}
         {% include "libros/_libro.html" %}

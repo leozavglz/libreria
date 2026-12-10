@@ -785,3 +785,40 @@ class PruebasRendimiento(TestCase):  # nuevo
         self.assertNotContains(respuesta, "Aura")
         cache.clear()
         self.assertContains(self.client.get(reverse("lista_libros")), "Aura")
+
+
+class PruebasInvalidarCache(TestCase):  # nuevo
+    @classmethod
+    def setUpTestData(cls):
+        cls.lector = get_user_model().objects.create_user(
+            username="lector", email="lector@ejemplo.mx", password="Clave-segura-2026"
+        )
+        cls.editor = get_user_model().objects.create_user(
+            username="editor", email="editor@ejemplo.mx", password="Clave-segura-2026"
+        )
+        cls.editor.user_permissions.add(Permission.objects.get(codename="add_libro"))
+        cls.lista = reverse("lista_libros")
+
+    def setUp(self):
+        cache.clear()
+
+    def test_libro_nuevo_aparece_sin_esperar(self):
+        self.client.get(self.lista)
+        self.client.force_login(self.editor)
+        self.client.post(
+            reverse("nuevo_libro"),
+            {"titulo": "Aura", "autor": "Carlos Fuentes", "precio": "159.00"},
+        )
+        self.assertContains(self.client.get(self.lista), "Aura")
+
+    def test_resena_nueva_aparece_sin_esperar(self):
+        libro = Libro.objects.create(
+            titulo="Aura", autor="Carlos Fuentes", precio="159.00"
+        )
+        self.client.get(self.lista)
+        self.client.force_login(self.lector)
+        self.client.post(
+            reverse("nueva_resena", args=[libro.pk]),
+            {"calificacion": "4", "comentario": "Muy bueno."},
+        )
+        self.assertContains(self.client.get(self.lista), "★ 4.0")

@@ -8,6 +8,8 @@ from django.contrib.auth.mixins import (
     UserPassesTestMixin,
 )
 from django.contrib.messages.views import SuccessMessageMixin
+from django.core.cache import cache  # nuevo
+from django.core.cache.utils import make_template_fragment_key  # nuevo
 from django.contrib.postgres.lookups import Unaccent  # nuevo
 from django.contrib.postgres.search import (  # nuevo
     SearchQuery,  # nuevo
@@ -51,6 +53,13 @@ def datos_de_resenas(libro):  # nuevo
     }
 
 
+class LimpiarCacheListaMixin:  # nuevo
+    def form_valid(self, form):
+        respuesta = super().form_valid(form)
+        cache.delete(make_template_fragment_key("lista_libros"))
+        return respuesta
+
+
 class VistaListaLibros(ListView):
     model = Libro
     context_object_name = "libros"
@@ -84,7 +93,7 @@ class VistaBusqueda(ListView):
             return Libro.objects.none()
         libros = Libro.objects.annotate(promedio=Avg("resenas__calificacion")).order_by(
             "titulo"
-        ) 
+        )
         if self.consulta:
             consulta = SearchQuery(  # nuevo
                 Unaccent(Value(self.consulta)),  # nuevo
@@ -145,7 +154,7 @@ class VistaDetalleLibro(DetailView):
         return context
 
 
-class VistaNuevaResena(LoginRequiredMixin, CreateView):
+class VistaNuevaResena(LimpiarCacheListaMixin, LoginRequiredMixin, CreateView):
     model = Resena
     form_class = FormularioResena
     template_name = "libros/detalle_libro.html"
@@ -170,7 +179,9 @@ class VistaNuevaResena(LoginRequiredMixin, CreateView):
         return super().form_valid(form)
 
 
-class VistaEditarResena(LoginRequiredMixin, UserPassesTestMixin, UpdateView):
+class VistaEditarResena(
+    LimpiarCacheListaMixin, LoginRequiredMixin, UserPassesTestMixin, UpdateView
+):
     model = Resena
     form_class = FormularioResena
     template_name = "libros/editar_resena.html"
@@ -180,7 +191,11 @@ class VistaEditarResena(LoginRequiredMixin, UserPassesTestMixin, UpdateView):
 
 
 class VistaEliminarResena(
-    LoginRequiredMixin, UserPassesTestMixin, SuccessMessageMixin, DeleteView
+    LimpiarCacheListaMixin,
+    LoginRequiredMixin,
+    UserPassesTestMixin,
+    SuccessMessageMixin,
+    DeleteView,
 ):
     model = Resena
     template_name = "libros/eliminar_resena.html"
@@ -196,21 +211,23 @@ class VistaEliminarResena(
         return self.object.libro.get_absolute_url()
 
 
-class VistaNuevoLibro(PermissionRequiredMixin, CreateView):
+class VistaNuevoLibro(LimpiarCacheListaMixin, PermissionRequiredMixin, CreateView):
     model = Libro
     fields = ["titulo", "autor", "precio", "portada", "muestra"]
     template_name = "libros/nuevo_libro.html"
     permission_required = "libros.add_libro"
 
 
-class VistaEditarLibro(PermissionRequiredMixin, UpdateView):
+class VistaEditarLibro(LimpiarCacheListaMixin, PermissionRequiredMixin, UpdateView):
     model = Libro
     fields = ["titulo", "autor", "precio", "portada", "muestra"]
     template_name = "libros/editar_libro.html"
     permission_required = "libros.change_libro"
 
 
-class VistaEliminarLibro(PermissionRequiredMixin, SuccessMessageMixin, DeleteView):
+class VistaEliminarLibro(
+    LimpiarCacheListaMixin, PermissionRequiredMixin, SuccessMessageMixin, DeleteView
+):
     model = Libro
     template_name = "libros/eliminar_libro.html"
     success_url = reverse_lazy("lista_libros")
