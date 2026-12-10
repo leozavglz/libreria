@@ -604,6 +604,25 @@ class PruebasBusqueda(TestCase):  # nuevo
         self.assertContains(respuesta, "&lt;b&gt;hola&lt;/b&gt;")
         self.assertNotContains(respuesta, "<b>hola</b>")
 
+    def test_precio_maximo_sin_texto_filtra_por_precio(self):  # nuevo
+        respuesta = self.client.get(self.url, {"q": "", "max": "170"})  # nuevo
+        self.assertContains(respuesta, "Aura")  # nuevo
+        self.assertNotContains(respuesta, "Pedro Páramo")  # nuevo
+
+    def test_precio_maximo_se_combina_con_el_texto(self):  # nuevo
+        respuesta = self.client.get(self.url, {"q": "a", "max": "170"})  # nuevo
+        self.assertContains(respuesta, "Aura")  # nuevo
+        self.assertNotContains(respuesta, "Pedro Páramo")  # nuevo
+
+    def test_precio_maximo_invalido_se_ignora(self):  # nuevo
+        for valor in ["abc", "NaN", "Infinity", "-5", ""]:  # nuevo
+            with self.subTest(valor=valor):  # nuevo
+                respuesta = self.client.get(self.url, {"q": "a", "max": valor})  # nuevo
+                self.assertContains(respuesta, "Aura")  # nuevo
+                self.assertContains(respuesta, "Pedro Páramo")  # nuevo
+        respuesta = self.client.get(self.url, {"max": "abc"})  # nuevo
+        self.assertContains(respuesta, "Escribe parte del título o del autor")  # nuevo
+
 
 class PruebasPaginacionBusqueda(TestCase):
     @classmethod
@@ -629,3 +648,7 @@ class PruebasPaginacionBusqueda(TestCase):
     def test_el_enlace_codifica_las_consultas_con_espacios(self):
         respuesta = self.client.get(self.url, {"q": "autora prueba"})
         self.assertContains(respuesta, "?q=autora+prueba&page=2")  # cambia
+
+    def test_los_enlaces_conservan_el_precio_maximo(self):  # nuevo
+        respuesta = self.client.get(self.url, {"q": "novela", "max": "150"})  # nuevo
+        self.assertContains(respuesta, "?q=novela&amp;max=150&page=2")  # nuevo

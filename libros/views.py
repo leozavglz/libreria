@@ -21,6 +21,7 @@ from ordenes.models import Orden
 
 from .forms import FormularioResena
 from .models import Libro, Resena
+from decimal import Decimal, InvalidOperation  # nuevo
 
 
 class VistaListaLibros(ListView):
@@ -37,23 +38,40 @@ class VistaListaLibros(ListView):
 class VistaBusqueda(ListView):
     context_object_name = "libros"
     template_name = "libros/busqueda.html"
-    paginate_by = 10  # nuevo
+    paginate_by = 10
+
+    def leer_maximo(self):  # nuevo
+        try:  # nuevo
+            maximo = Decimal(self.request.GET.get("max", "").strip())  # nuevo
+            maximo = maximo.quantize(Decimal("0.01"))  # nuevo
+        except InvalidOperation:  # nuevo
+            return None  # nuevo
+        if not maximo.is_finite() or maximo < 0:  # nuevo
+            return None  # nuevo
+        return maximo  # nuevo
 
     def get_queryset(self):
         self.consulta = self.request.GET.get("q", "").strip()
-        if not self.consulta:
+        self.maximo = self.leer_maximo()  # nuevo
+        if not self.consulta and self.maximo is None:  # cambia
             return Libro.objects.none()
-        return Libro.objects.filter(
-            Q(titulo__unaccent__icontains=self.consulta)
-            | Q(autor__unaccent__icontains=self.consulta)
-        )
+        libros = Libro.objects.all()  # nuevo
+        if self.consulta:  # nuevo
+            libros = libros.filter(  # nuevo
+                Q(titulo__unaccent__icontains=self.consulta)  # nuevo
+                | Q(autor__unaccent__icontains=self.consulta)  # nuevo
+            )  # nuevo
+        if self.maximo is not None:  # nuevo
+            libros = libros.filter(precio__lte=self.maximo)  # nuevo
+        return libros  # nuevo
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["consulta"] = self.consulta
-        parametros = self.request.GET.copy()  # nuevo
-        parametros.pop("page", None)  # nuevo
-        context["querystring"] = parametros.urlencode()  # nuevo
+        context["maximo"] = self.maximo  # nuevo
+        parametros = self.request.GET.copy()
+        parametros.pop("page", None)
+        context["querystring"] = parametros.urlencode()
         return context
 
 
