@@ -82,7 +82,9 @@ class VistaBusqueda(ListView):
         self.maximo = self.leer_maximo()
         if not self.consulta and self.maximo is None:
             return Libro.objects.none()
-        libros = Libro.objects.all()
+        libros = Libro.objects.annotate(promedio=Avg("resenas__calificacion")).order_by(
+            "titulo"
+        ) 
         if self.consulta:
             consulta = SearchQuery(  # nuevo
                 Unaccent(Value(self.consulta)),  # nuevo

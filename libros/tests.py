@@ -632,6 +632,20 @@ class PruebasBusqueda(TestCase):  # nuevo
         respuesta = self.buscar("aura")
         self.assertContains(respuesta, 'type="submit">Buscar</button>')
 
+    def test_resultados_con_estrellas_en_dos_consultas(self):  # nuevo
+        lector = get_user_model().objects.create_user(
+            username="lector", email="lector@ejemplo.mx", password="Clave-segura-2026"
+        )
+        Resena.objects.create(
+            libro=Libro.objects.get(titulo="Aura"),
+            autor=lector,
+            calificacion=4,
+            comentario="Breve.",
+        )
+        with self.assertNumQueries(2):
+            respuesta = self.buscar("aura")
+        self.assertContains(respuesta, "★ 4.0")
+
 
 class PruebasPaginacionBusqueda(TestCase):
     @classmethod
