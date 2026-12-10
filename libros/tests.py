@@ -623,6 +623,10 @@ class PruebasBusqueda(TestCase):  # nuevo
         respuesta = self.client.get(self.url, {"max": "abc"})
         self.assertContains(respuesta, "Escribe parte del título o del autor")
 
+    def test_el_buscador_tiene_boton_para_enviar(self):
+        respuesta = self.buscar("aura")
+        self.assertContains(respuesta, 'type="submit">Buscar</button>')
+
 
 class PruebasPaginacionBusqueda(TestCase):
     @classmethod

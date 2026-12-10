@@ -41,6 +41,7 @@
           <input class="form-control" type="number" name="max" value="{{ request.GET.max }}"
                  min="0" step="any" placeholder="Precio máx." aria-label="Precio máximo"
                  style="max-width: 9rem">
+          <button class="btn btn-outline-secondary" type="submit">Buscar</button>
         </form>
         <ul class="navbar-nav text-nowrap">
           {% if user.is_authenticated %}
