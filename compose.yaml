@@ -12,7 +12,7 @@ services:
       - db
   stripe:
     image: stripe/stripe-cli:v1.53.1
-    command: listen --events checkout.session.completed --forward-to web:8000/ordenes/webhook/
+    command: listen --events checkout.session.completed,checkout.session.async_payment_succeeded --forward-to web:8000/ordenes/webhook/
     environment:
       - STRIPE_API_KEY=${STRIPE_SECRET_KEY}
     depends_on:

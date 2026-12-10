@@ -159,3 +159,37 @@ class PruebasOrdenes(TestCase):
         self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(mail.outbox[0].to, ["lectora@ejemplo.mx"])
         self.assertIn("Aura", mail.outbox[0].body)
+
+    def evento_de(self, tipo, estado_pago):
+        return json.dumps(
+            {
+                "id": "evt_oxxo",
+                "object": "event",
+                "type": tipo,
+                "data": {
+                    "object": {
+                        "object": "checkout.session",
+                        "id": "cs_test_123",
+                        "payment_status": estado_pago,
+                    }
+                },
+            }
+        )
+
+    def test_pago_en_oxxo_se_confirma_cuando_llega_el_pago_asincrono(self):
+        orden = self.crear_orden()
+
+        # 1. El lector termina el Checkout, pero todavía no paga en la tienda.
+        cuerpo = self.evento_de("checkout.session.completed", "unpaid")
+        self.enviar_evento(cuerpo, firmar(cuerpo))
+        orden.refresh_from_db()
+        self.assertEqual(orden.estado, Orden.Estado.PENDIENTE)
+        self.assertEqual(len(mail.outbox), 0)
+
+        # 2. Días después paga en OXXO y Stripe avisa.
+        cuerpo = self.evento_de("checkout.session.async_payment_succeeded", "paid")
+        self.enviar_evento(cuerpo, firmar(cuerpo))
+        orden.refresh_from_db()
+        self.assertEqual(orden.estado, Orden.Estado.PAGADA)
+        self.assertIsNotNone(orden.fecha_pago)
+        self.assertEqual(len(mail.outbox), 1)
