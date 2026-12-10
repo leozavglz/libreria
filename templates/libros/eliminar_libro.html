@@ -1,0 +1,21 @@
+<!-- templates/libros/eliminar_libro.html -->
+{% extends "_base.html" %}
+
+{% block titulo %}Eliminar {{ object.titulo }}{% endblock titulo %}
+
+{% block contenido %}
+  <h1 class="h3">Eliminar libro</h1>
+  <p>¿Seguro que quieres eliminar <strong>{{ object.titulo }}</strong>?</p>
+  {% with total=object.resenas.count %}
+    {% if total %}
+      <p class="text-danger">
+        También se eliminarán sus {{ total }} reseña{{ total|pluralize }}. Esta acción no se puede deshacer.
+      </p>
+    {% endif %}
+  {% endwith %}
+  <form method="post">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-danger">Sí, eliminar</button>
+    <a href="{{ object.get_absolute_url }}" class="btn btn-outline-secondary">Cancelar</a>
+  </form>
+{% endblock contenido %}

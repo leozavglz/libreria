@@ -24,6 +24,9 @@
       {% if perms.libros.change_libro %}
         <a href="{% url 'editar_libro' libro.pk %}" class="btn btn-outline-primary btn-sm">Editar libro</a>
       {% endif %}
+      {% if perms.libros.delete_libro %}
+        <a href="{% url 'eliminar_libro' libro.pk %}" class="btn btn-outline-danger btn-sm">Eliminar libro</a>
+      {% endif %}
     </div>
   </div>
 

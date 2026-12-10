@@ -17,6 +17,7 @@ from django.views.generic import (  # cambia
 
 from .forms import FormularioResena
 from .models import Libro, Resena
+from django.urls import reverse_lazy
 
 
 class VistaListaLibros(ListView):
@@ -107,3 +108,11 @@ class VistaEditarLibro(PermissionRequiredMixin, UpdateView):
     fields = ["titulo", "autor", "precio", "portada", "muestra"]
     template_name = "libros/editar_libro.html"
     permission_required = "libros.change_libro"
+
+
+class VistaEliminarLibro(PermissionRequiredMixin, SuccessMessageMixin, DeleteView):
+    model = Libro
+    template_name = "libros/eliminar_libro.html"
+    success_url = reverse_lazy("lista_libros")
+    success_message = "Se eliminó el libro."
+    permission_required = "libros.delete_libro"
