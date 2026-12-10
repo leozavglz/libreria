@@ -12,13 +12,14 @@ class ResenaInline(admin.TabularInline):
 
 @admin.register(Libro)
 class LibroAdmin(admin.ModelAdmin):
-    list_display = ["miniatura", "titulo", "autor", "precio"]
+    list_display = ["vista_previa", "titulo", "autor", "precio"]  # cambia
     list_display_links = ["titulo"]
     search_fields = ["titulo", "autor"]
     inlines = [ResenaInline]
 
     @admin.display(description="Portada")
-    def miniatura(self, obj):
-        if not obj.portada:
+    def vista_previa(self, obj):  # cambia
+        archivo = obj.miniatura or obj.portada  # cambia
+        if not archivo:
             return "—"
-        return format_html('<img src="{}" width="30">', obj.portada.url)
+        return format_html('<img src="{}" width="30">', archivo.url)

@@ -822,3 +822,30 @@ class PruebasInvalidarCache(TestCase):  # nuevo
             {"calificacion": "4", "comentario": "Muy bueno."},
         )
         self.assertContains(self.client.get(self.lista), "★ 4.0")
+
+
+class PruebasMiniatura(TestCase):  # nuevo
+    def setUp(self):
+        self.media = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.media, True)
+
+    def test_se_genera_la_miniatura_al_guardar_y_se_quita_con_la_portada(self):
+        with override_settings(MEDIA_ROOT=self.media):
+            buffer = io.BytesIO()
+            Image.new("RGB", (800, 1200), "red").save(buffer, "PNG")
+            libro = Libro.objects.create(
+                titulo="Aura",
+                autor="Carlos Fuentes",
+                precio="159.00",
+                portada=SimpleUploadedFile(
+                    "aura.png", buffer.getvalue(), content_type="image/png"
+                ),
+            )
+            self.assertTrue(libro.miniatura)
+            self.assertLessEqual(libro.miniatura.width, 80)
+            self.assertLessEqual(libro.miniatura.height, 120)
+            self.assertLess(libro.miniatura.size, libro.portada.size)
+
+            libro.portada = ""
+            libro.save()
+            self.assertFalse(libro.miniatura)

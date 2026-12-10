@@ -8,6 +8,11 @@ from django.db import models
 from django.db.models import Avg
 from django.urls import reverse
 
+from io import BytesIO  # nuevo
+
+from django.core.files.base import ContentFile  # nuevo
+from PIL import Image, UnidentifiedImageError  # nuevo
+
 TAMANO_MAXIMO_PORTADA = 2 * 1024 * 1024  # 2 MB
 
 
@@ -25,6 +30,15 @@ def validar_es_pdf(archivo):  # nuevo
         raise ValidationError("El archivo no es un PDF válido.")  # nuevo
 
 
+def crear_miniatura(portada):  # nuevo
+    with Image.open(portada) as imagen:
+        imagen.thumbnail((80, 120))  # el doble de 40x60, para pantallas retina
+        salida = BytesIO()
+        imagen.convert("RGB").save(salida, "JPEG", quality=85)
+    portada.seek(0)  # la portada se guarda completa después
+    return salida.getvalue()
+
+
 class Libro(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     titulo = models.CharField("título", max_length=200)
@@ -32,6 +46,9 @@ class Libro(models.Model):
     precio = models.DecimalField(max_digits=6, decimal_places=2)
     portada = models.ImageField(  # nuevo
         upload_to="portadas/", blank=True, validators=[validar_tamano_portada]  # nuevo
+    )
+    miniatura = models.ImageField(  # nuevo
+        upload_to="miniaturas/", blank=True, editable=False
     )
 
     muestra = models.FileField(
@@ -48,6 +65,20 @@ class Libro(models.Model):
 
     def get_absolute_url(self):
         return reverse("detalle_libro", args=[str(self.id)])
+
+    def save(self, *args, **kwargs):  # nuevo
+        if not self.portada:
+            self.miniatura = ""
+        elif not self.portada._committed or not self.miniatura:
+            try:
+                contenido = crear_miniatura(self.portada.file)
+            except (OSError, UnidentifiedImageError):
+                self.miniatura = ""
+            else:
+                self.miniatura.save(
+                    f"{self.id}.jpg", ContentFile(contenido), save=False
+                )
+        super().save(*args, **kwargs)
 
     def calificacion_promedio(self):
         return self.resenas.aggregate(Avg("calificacion"))["calificacion__avg"]
