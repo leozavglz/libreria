@@ -1,12 +1,13 @@
 # libros/views.py
+from django.contrib import messages  # nuevo
 from django.contrib.auth.mixins import (
     LoginRequiredMixin,
     PermissionRequiredMixin,
     UserPassesTestMixin,
 )
 from django.contrib.messages.views import SuccessMessageMixin
-from django.db.models import Avg
-from django.shortcuts import get_object_or_404
+from django.db.models import Avg, ProtectedError  # cambia
+from django.shortcuts import get_object_or_404, redirect  # cambia
 from django.urls import reverse_lazy
 from django.views.generic import (
     CreateView,
@@ -16,7 +17,7 @@ from django.views.generic import (
     UpdateView,
 )
 
-from ordenes.models import Orden  # nuevo
+from ordenes.models import Orden
 
 from .forms import FormularioResena
 from .models import Libro, Resena
@@ -44,12 +45,12 @@ class VistaDetalleLibro(DetailView):
             self.request.user.is_authenticated
             and self.object.resenas.filter(autor=self.request.user).exists()
         )
-        context["ya_compro"] = (  # nuevo
-            self.request.user.is_authenticated  # nuevo
-            and self.object.ordenes.filter(  # nuevo
-                comprador=self.request.user, estado=Orden.Estado.PAGADA  # nuevo
-            ).exists()  # nuevo
-        )  # nuevo
+        context["ya_compro"] = (
+            self.request.user.is_authenticated
+            and self.object.ordenes.filter(
+                comprador=self.request.user, estado=Orden.Estado.PAGADA
+            ).exists()
+        )
         context["form"] = FormularioResena()
         return context
 
@@ -124,3 +125,13 @@ class VistaEliminarLibro(PermissionRequiredMixin, SuccessMessageMixin, DeleteVie
     success_url = reverse_lazy("lista_libros")
     success_message = "Se eliminó el libro."
     permission_required = "libros.delete_libro"
+
+    def form_valid(self, form):  # nuevo
+        try:  # nuevo
+            return super().form_valid(form)  # nuevo
+        except ProtectedError:  # nuevo
+            messages.error(  # nuevo
+                self.request,  # nuevo
+                "No se puede eliminar este libro porque ya tiene compras registradas.",  # nuevo
+            )  # nuevo
+            return redirect(self.object)  # nuevo

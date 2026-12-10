@@ -5,7 +5,7 @@ import shutil
 import tempfile
 
 from django.contrib.auth import get_user_model
-from django.contrib.auth.models import Group, Permission  # nuevo
+from django.contrib.auth.models import Group, Permission
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError, transaction
 from django.test import TestCase, override_settings
@@ -13,6 +13,8 @@ from django.urls import reverse
 from django.utils.http import urlencode
 from PIL import Image
 from django.core.management import call_command
+
+from ordenes.models import Orden  # nuevo
 
 from .models import Libro, Resena
 
@@ -182,18 +184,18 @@ class PruebasPortadas(TestCase):
     @classmethod
     def setUpTestData(cls):
         Usuario = get_user_model()
-        cls.empleada = Usuario.objects.create_user(  # cambia (sin is_staff)
+        cls.empleada = Usuario.objects.create_user(
             username="empleada",
             email="empleada@ejemplo.mx",
             password="Clave-segura-2026",
         )
-        catalogo = Group.objects.create(name="Catálogo")  # nuevo
-        catalogo.permissions.add(  # nuevo
-            *Permission.objects.filter(  # nuevo
-                codename__in=["add_libro", "change_libro", "view_libro"]  # nuevo
-            )  # nuevo
-        )  # nuevo
-        cls.empleada.groups.add(catalogo)  # nuevo
+        catalogo = Group.objects.create(name="Catálogo")
+        catalogo.permissions.add(
+            *Permission.objects.filter(
+                codename__in=["add_libro", "change_libro", "view_libro"]
+            )
+        )
+        cls.empleada.groups.add(catalogo)
         cls.lector = Usuario.objects.create_user(
             username="lector", email="lector@ejemplo.mx", password="Clave-segura-2026"
         )
@@ -209,7 +211,7 @@ class PruebasPortadas(TestCase):
         super().tearDownClass()
         shutil.rmtree(MEDIA_DE_PRUEBA, ignore_errors=True)
 
-    def test_sin_permiso_no_agrega_libros(self):  # cambia el nombre
+    def test_sin_permiso_no_agrega_libros(self):
         self.client.force_login(self.lector)
         respuesta = self.client.get(self.url)
         self.assertEqual(respuesta.status_code, 403)
@@ -276,7 +278,7 @@ class PruebasPortadas(TestCase):
         self.assertContains(respuesta, "El archivo no es un PDF válido.")
         self.assertFalse(Libro.objects.exists())
 
-    def test_sin_permiso_no_edita_libros(self):  # cambia el nombre
+    def test_sin_permiso_no_edita_libros(self):
         libro = Libro.objects.create(
             titulo="Aura", autor="Carlos Fuentes", precio="159.00"
         )
@@ -327,7 +329,7 @@ class PruebasPortadas(TestCase):
         self.assertTrue(os.path.exists(ruta_vieja))
 
 
-class PruebasPermisos(TestCase):  # nuevo
+class PruebasPermisos(TestCase):
     @classmethod
     def setUpTestData(cls):
         Usuario = get_user_model()
@@ -393,7 +395,7 @@ class PruebasPermisos(TestCase):  # nuevo
         self.assertFalse(Resena.objects.exists())
 
 
-class PruebasEliminarLibro(TestCase):  # nuevo
+class PruebasEliminarLibro(TestCase):
     @classmethod
     def setUpTestData(cls):
         Usuario = get_user_model()
@@ -451,8 +453,19 @@ class PruebasEliminarLibro(TestCase):  # nuevo
         respuesta = self.client.get(self.libro.get_absolute_url())
         self.assertNotContains(respuesta, self.url)
 
+    def test_no_se_puede_eliminar_un_libro_con_compras(self):  # nuevo
+        Orden.objects.create(  # nuevo
+            comprador=self.lector, libro=self.libro, precio="159.00"  # nuevo
+        )  # nuevo
+        self.client.force_login(self.encargada)  # nuevo
+        respuesta = self.client.post(self.url, follow=True)  # nuevo
+        self.assertRedirects(respuesta, self.libro.get_absolute_url())  # nuevo
+        self.assertContains(respuesta, "ya tiene compras registradas")  # nuevo
+        self.assertTrue(Libro.objects.exists())  # nuevo
+        self.assertTrue(Resena.objects.exists())  # nuevo
 
-class PruebasResenasPorRol(TestCase):  # nuevo
+
+class PruebasResenasPorRol(TestCase):
     @classmethod
     def setUpTestData(cls):
         Usuario = get_user_model()
@@ -517,7 +530,7 @@ class PruebasResenasPorRol(TestCase):  # nuevo
         self.assertTrue(Resena.objects.exists())
 
 
-class PruebasCrearGrupos(TestCase):  # nuevo
+class PruebasCrearGrupos(TestCase):
     def correr(self):
         salida = io.StringIO()
         call_command("crear_grupos", stdout=salida)
@@ -548,10 +561,10 @@ class PruebasCrearGrupos(TestCase):  # nuevo
         self.correr()
         self.assertEqual(moderacion.permissions.count(), 1)
 
-    def test_ventas_puede_ver_y_cancelar_ordenes(self):  # nuevo
-        self.correr()  # nuevo
-        ventas = Group.objects.get(name="Ventas")  # nuevo
-        self.assertEqual(  # nuevo
-            set(ventas.permissions.values_list("codename", flat=True)),  # nuevo
-            {"view_orden", "cancelar_ordenes"},  # nuevo
-        )  # nuevo
+    def test_ventas_puede_ver_y_cancelar_ordenes(self):
+        self.correr()
+        ventas = Group.objects.get(name="Ventas")
+        self.assertEqual(
+            set(ventas.permissions.values_list("codename", flat=True)),
+            {"view_orden", "cancelar_ordenes"},
+        )
