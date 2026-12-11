@@ -3,6 +3,7 @@ import logging
 
 import stripe
 from django.conf import settings
+from django.contrib import messages  # nuevo
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.mail import send_mail
 from django.http import HttpResponse, HttpResponseBadRequest
@@ -39,17 +40,15 @@ def enviar_confirmacion(orden):
         logger.exception("No se pudo enviar el correo de la orden %s", orden.id)
 
 
-def marcar_pagada(sesion):  # nuevo
-    actualizadas = Orden.objects.filter(  # nuevo
-        sesion_stripe=sesion.id, estado=Orden.Estado.PENDIENTE  # nuevo
-    ).update(
-        estado=Orden.Estado.PAGADA, fecha_pago=timezone.now()
-    )  # nuevo
-    if actualizadas:  # nuevo
-        orden = Orden.objects.select_related("comprador", "libro").get(  # nuevo
-            sesion_stripe=sesion.id  # nuevo
-        )  # nuevo
-        enviar_confirmacion(orden)  # nuevo
+def marcar_pagada(sesion):
+    actualizadas = Orden.objects.filter(
+        sesion_stripe=sesion.id, estado=Orden.Estado.PENDIENTE
+    ).update(estado=Orden.Estado.PAGADA, fecha_pago=timezone.now())
+    if actualizadas:
+        orden = Orden.objects.select_related("comprador", "libro").get(
+            sesion_stripe=sesion.id
+        )
+        enviar_confirmacion(orden)
 
 
 class VistaComprarLibro(LoginRequiredMixin, View):
@@ -57,6 +56,11 @@ class VistaComprarLibro(LoginRequiredMixin, View):
 
     def post(self, request, pk):
         libro = get_object_or_404(Libro, pk=pk)
+        if Orden.objects.filter(  # nuevo
+            comprador=request.user, libro=libro, estado=Orden.Estado.PAGADA
+        ).exists():
+            messages.info(request, "Ya compraste este libro.")  # nuevo
+            return redirect(libro)  # nuevo
         orden = Orden.objects.create(
             comprador=request.user, libro=libro, precio=libro.precio
         )
@@ -97,13 +101,13 @@ def webhook_stripe(request):
     except (ValueError, stripe.SignatureVerificationError):
         return HttpResponseBadRequest()
 
-    if evento.type in (  # cambia
+    if evento.type in (
         "checkout.session.completed",
-        "checkout.session.async_payment_succeeded",  # nuevo
+        "checkout.session.async_payment_succeeded",
     ):
         sesion = evento.data.object
         if sesion.payment_status == "paid":
-            marcar_pagada(sesion)  # cambia
+            marcar_pagada(sesion)
     return HttpResponse()
 
 
@@ -124,8 +128,4 @@ class VistaMisOrdenes(LoginRequiredMixin, ListView):
     context_object_name = "ordenes"
 
     def get_queryset(self):
-        return Orden.objects.filter(
-            comprador=self.request.user
-        ).select_related( 
-            "libro"
-        )
+        return Orden.objects.filter(comprador=self.request.user).select_related("libro")

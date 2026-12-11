@@ -289,3 +289,51 @@ class PruebasConsultasMisOrdenes(TestCase):  # nuevo
         with self.assertNumQueries(3):
             respuesta = self.client.get(reverse("mis_ordenes"))
         self.assertContains(respuesta, "Libro 2")
+
+
+class PruebasHuecosDeSeguridad(TestCase):  # nuevo
+    @classmethod
+    def setUpTestData(cls):
+        Usuario = get_user_model()
+        cls.lector = Usuario.objects.create_user(
+            username="lector", email="lector@ejemplo.mx", password="Clave-segura-2026"
+        )
+        cls.intruso = Usuario.objects.create_user(
+            username="intruso", email="intruso@ejemplo.mx", password="Clave-segura-2026"
+        )
+        cls.libro = Libro.objects.create(
+            titulo="Pedro Páramo", autor="Juan Rulfo", precio="189.00"
+        )
+        cls.orden = Orden.objects.create(
+            comprador=cls.lector,
+            libro=cls.libro,
+            precio=cls.libro.precio,
+            estado=Orden.Estado.PAGADA,
+            sesion_stripe="cs_test_ajena",
+        )
+
+    def test_exito_sin_sesion_va_al_login(self):
+        respuesta = self.client.get(reverse("orden_exito"))
+        self.assertEqual(respuesta.status_code, 302)
+        self.assertIn(reverse("account_login"), respuesta["Location"])
+
+    def test_exito_no_muestra_ordenes_ajenas(self):
+        self.client.force_login(self.intruso)
+        respuesta = self.client.get(
+            reverse("orden_exito"), {"session_id": "cs_test_ajena"}
+        )
+        self.assertNotContains(respuesta, "Pedro Páramo")
+        self.assertNotContains(respuesta, "Recibimos tu pago")
+
+    def test_mis_compras_sin_sesion_va_al_login(self):
+        respuesta = self.client.get(reverse("mis_ordenes"))
+        self.assertEqual(respuesta.status_code, 302)
+        self.assertIn(reverse("account_login"), respuesta["Location"])
+
+    @patch("ordenes.views.cliente_stripe")
+    def test_no_se_puede_comprar_dos_veces_el_mismo_libro(self, cliente_stripe):
+        self.client.force_login(self.lector)
+        respuesta = self.client.post(reverse("comprar_libro", args=[self.libro.pk]))
+        self.assertRedirects(respuesta, self.libro.get_absolute_url())
+        self.assertEqual(Orden.objects.count(), 1)
+        cliente_stripe.assert_not_called()
