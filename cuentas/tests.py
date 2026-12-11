@@ -88,6 +88,7 @@ class PruebasRegistro(TestCase):
 
 class PruebasIngreso(TestCase):
     def setUp(self):
+        cache.clear()  # nuevo
         self.usuario = get_user_model().objects.create_user(
             username="ana",
             email="ana@ejemplo.mx",
@@ -121,6 +122,18 @@ class PruebasIngreso(TestCase):
             {"login": "ana@ejemplo.mx", "password": "Clave-segura-2026"},
         )
         self.assertRedirects(respuesta, reverse("account_email_verification_sent"))
+        self.assertFalse(respuesta.wsgi_request.user.is_authenticated)
+
+    def test_bloqueo_tras_cinco_intentos_fallidos(self):  # nuevo
+        url = reverse("account_login")
+        for _ in range(5):
+            self.client.post(
+                url, {"login": "ana@ejemplo.mx", "password": "otra-clave-2026"}
+            )
+        respuesta = self.client.post(
+            url, {"login": "ana@ejemplo.mx", "password": "Clave-segura-2026"}
+        )
+        self.assertContains(respuesta, "Demasiados intentos fallidos")
         self.assertFalse(respuesta.wsgi_request.user.is_authenticated)
 
 

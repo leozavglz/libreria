@@ -24,6 +24,13 @@ DEBUG = env.bool("DEBUG", default=False)  # nuevo
 ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=["localhost", "127.0.0.1", "web"])
 CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])  # nuevo
 
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")  # nuevo
+SECURE_SSL_REDIRECT = env.bool("SECURE_SSL_REDIRECT", default=False)  # nuevo
+SECURE_HSTS_SECONDS = env.int("SECURE_HSTS_SECONDS", default=0)  # nuevo
+SESSION_COOKIE_SECURE = env.bool("SESSION_COOKIE_SECURE", default=False)  # nuevo
+CSRF_COOKIE_SECURE = env.bool("CSRF_COOKIE_SECURE", default=False)  # nuevo
+
+ADMIN_URL = env.str("ADMIN_URL", default="admin/")  # nuevo
 
 # Application definition
 
@@ -170,7 +177,10 @@ DEFAULT_FROM_EMAIL = env.str(  # nuevo
     "DEFAULT_FROM_EMAIL", default="Librería <no-responder@localhost>"
 )
 SERVER_EMAIL = DEFAULT_FROM_EMAIL  # nuevo
-
+EMAIL_SUBJECT_PREFIX = "[Librería] "  # nuevo
+ADMINS = [
+    ("Administración", correo) for correo in env.list("ADMINS", default=[])
+]  # nuevo
 
 ACCOUNT_LOGIN_METHODS = {"email"}  # nuevo
 ACCOUNT_SIGNUP_FIELDS = ["email*", "password1*", "password2*"]  # nuevo
