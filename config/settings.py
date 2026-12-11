@@ -55,6 +55,7 @@ INSTALLED_APPS = [
     "allauth.socialaccount.providers.github",
     "allauth.socialaccount.providers.gitlab",
     "allauth.socialaccount.providers.google",
+    "allauth.mfa",  # nuevo
 ]
 
 MIDDLEWARE = [
@@ -66,6 +67,8 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "allauth.account.middleware.AccountMiddleware",  # nuevo
+    "allauth.account.middleware.AccountMiddleware",  # nuevo
+    "cuentas.middleware.ExigirMFAParaStaff",  # nuevo
 ]
 
 TESTING = "test" in sys.argv  # nuevo
@@ -221,6 +224,9 @@ ACCOUNT_EMAIL_SUBJECT_PREFIX = "[Librería] "
 ACCOUNT_EMAIL_VERIFICATION = "mandatory"
 ACCOUNT_LOGIN_ON_EMAIL_CONFIRMATION = True
 ACCOUNT_EMAIL_NOTIFICATIONS = True
+MFA_SUPPORTED_TYPES = ["totp", "recovery_codes"]  # nuevo
+MFA_TOTP_ISSUER = "Librería"  # nuevo: el nombre que aparece en la app de autenticación
+
 
 STRIPE_SECRET_KEY = env.str("STRIPE_SECRET_KEY", default="")
 STRIPE_WEBHOOK_SECRET = env.str("STRIPE_WEBHOOK_SECRET", default="")

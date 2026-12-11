@@ -9,6 +9,7 @@ from django.core.cache import cache  # nuevo
 from django.test import TestCase, override_settings  # nuevo
 from django.urls import resolve, reverse
 from django.contrib.auth.hashers import make_password  # nuevo
+from allauth.mfa.models import Authenticator  # nuevo
 
 
 class PruebasUsuarioPersonalizado(TestCase):
@@ -304,3 +305,48 @@ class PruebasContrasenas(TestCase):  # nuevo
 
         usuario.refresh_from_db()
         self.assertTrue(usuario.password.startswith("argon2$"))
+
+
+class PruebasMFAStaff(TestCase):  # nuevo
+    @classmethod
+    def setUpTestData(cls):
+        Usuario = get_user_model()
+        cls.staff = Usuario.objects.create_user(
+            username="jefa",
+            email="jefa@ejemplo.mx",
+            password="Clave-segura-2026",
+            is_staff=True,
+        )
+        cls.lector = Usuario.objects.create_user(
+            username="lector", email="lector@ejemplo.mx", password="Clave-segura-2026"
+        )
+
+    def test_staff_sin_2fa_es_enviado_a_activarlo(self):
+        self.client.force_login(self.staff)
+        respuesta = self.client.get(reverse("lista_libros"))
+        self.assertRedirects(
+            respuesta, reverse("mfa_activate_totp"), fetch_redirect_response=False
+        )
+
+    def test_staff_sin_2fa_puede_entrar_a_las_paginas_de_cuenta(self):
+        self.client.force_login(self.staff)
+        respuesta = self.client.get(reverse("mfa_index"))
+        self.assertEqual(respuesta.status_code, 200)
+
+    def test_staff_con_2fa_navega_normal(self):
+        Authenticator.objects.create(
+            user=self.staff, type=Authenticator.Type.TOTP, data={}
+        )
+        self.client.force_login(self.staff)
+        respuesta = self.client.get(reverse("lista_libros"))
+        self.assertEqual(respuesta.status_code, 200)
+
+    def test_lector_sin_2fa_no_es_molestado(self):
+        self.client.force_login(self.lector)
+        respuesta = self.client.get(reverse("lista_libros"))
+        self.assertEqual(respuesta.status_code, 200)
+
+    def test_login_del_admin_pasa_por_allauth(self):
+        respuesta = self.client.get(reverse("admin:login"))
+        self.assertEqual(respuesta.status_code, 302)
+        self.assertIn(reverse("account_login"), respuesta["Location"])

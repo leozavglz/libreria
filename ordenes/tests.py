@@ -11,8 +11,8 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils.http import urlencode
 from django.core import mail
-from django.contrib.auth.models import Permission  # nuevo
-
+from django.contrib.auth.models import Permission
+from allauth.mfa.models import Authenticator  # nuevo
 
 from libros.models import Libro
 
@@ -220,6 +220,10 @@ class PruebasCancelarOrdenes(TestCase):
             is_staff=True,
         )
         cls.visor.user_permissions.add(Permission.objects.get(codename="view_orden"))
+        for usuario in (cls.vendedora, cls.visor):  # nuevo
+            Authenticator.objects.create(  # nuevo
+                user=usuario, type=Authenticator.Type.TOTP, data={}  # nuevo
+            )  # nuevo
         cls.libro = Libro.objects.create(
             titulo="Aura", autor="Carlos Fuentes", precio="159.00"
         )
