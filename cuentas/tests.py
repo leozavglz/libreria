@@ -8,6 +8,7 @@ from django.core import mail  # nuevo
 from django.core.cache import cache  # nuevo
 from django.test import TestCase, override_settings  # nuevo
 from django.urls import resolve, reverse
+from django.contrib.auth.hashers import make_password  # nuevo
 
 
 class PruebasUsuarioPersonalizado(TestCase):
@@ -282,3 +283,24 @@ class PruebasRedesSociales(TestCase):
         self.assertEqual(respuesta.status_code, 302)
         self.assertIn("accounts.google.com", respuesta["Location"])
         self.assertIn("prompt=select_account", respuesta["Location"])
+
+
+class PruebasContrasenas(TestCase):  # nuevo
+    def test_contrasena_nueva_se_guarda_con_argon2(self):
+        usuario = get_user_model().objects.create_user(
+            username="ana", email="ana@ejemplo.mx", password="Clave-segura-2026"
+        )
+        self.assertTrue(usuario.password.startswith("argon2$"))
+
+    def test_contrasena_antigua_pbkdf2_sigue_sirviendo_y_se_actualiza(self):
+        usuario = get_user_model().objects.create_user(
+            username="ana", email="ana@ejemplo.mx"
+        )
+        usuario.password = make_password("Clave-segura-2026", hasher="pbkdf2_sha256")
+        usuario.save()
+        self.assertTrue(usuario.password.startswith("pbkdf2_sha256$"))
+
+        self.assertTrue(usuario.check_password("Clave-segura-2026"))
+
+        usuario.refresh_from_db()
+        self.assertTrue(usuario.password.startswith("argon2$"))

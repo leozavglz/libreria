@@ -125,6 +125,14 @@ AUTH_PASSWORD_VALIDATORS = [
     },
 ]
 
+PASSWORD_HASHERS = [  # nuevo
+    "django.contrib.auth.hashers.Argon2PasswordHasher",  # nuevo: el primero se usa para guardar
+    "django.contrib.auth.hashers.PBKDF2PasswordHasher",  # los de abajo solo sirven para verificar
+    "django.contrib.auth.hashers.PBKDF2SHA1PasswordHasher",
+    "django.contrib.auth.hashers.BCryptSHA256PasswordHasher",
+    "django.contrib.auth.hashers.ScryptPasswordHasher",
+]
+
 
 # Internationalization
 # https://docs.djangoproject.com/en/5.2/topics/i18n/

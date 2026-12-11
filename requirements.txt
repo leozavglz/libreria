@@ -1,3 +1,5 @@
+argon2-cffi==25.1.0
+argon2-cffi-bindings==26.2.0
 asgiref==3.13.0
 certifi==2026.11.20
 cffi==2.1.1
@@ -22,8 +24,8 @@ pycparser==3.12
 PyJWT==2.15.1
 python-dotenv==1.2.4
 redis==8.2.0
-stripe==17.1.0
-typing_extensions==4.16.0
 requests==2.34.2
 sqlparse==0.6.1
+stripe==17.1.0
+typing_extensions==4.16.0
 urllib3==2.8.0
