@@ -60,13 +60,13 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",  # nuevo
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
-    "allauth.account.middleware.AccountMiddleware",  # nuevo
     "allauth.account.middleware.AccountMiddleware",  # nuevo
     "cuentas.middleware.ExigirMFAParaStaff",  # nuevo
 ]
@@ -157,6 +157,17 @@ STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
 MEDIA_URL = "media/"  # nuevo
 MEDIA_ROOT = BASE_DIR / "media"  # nuevo
+STORAGES = {  # nuevo
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},  # nuevo
+    "staticfiles": {
+        "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"
+    },  # nuevo
+}  # nuevo
+
+if TESTING:  # nuevo
+    STORAGES["staticfiles"][
+        "BACKEND"
+    ] = "django.contrib.staticfiles.storage.StaticFilesStorage"  # nuevo
 
 
 # Default primary key field type
@@ -224,6 +235,7 @@ ACCOUNT_EMAIL_SUBJECT_PREFIX = "[Librería] "
 ACCOUNT_EMAIL_VERIFICATION = "mandatory"
 ACCOUNT_LOGIN_ON_EMAIL_CONFIRMATION = True
 ACCOUNT_EMAIL_NOTIFICATIONS = True
+ALLAUTH_TRUSTED_PROXY_COUNT = env.int("ALLAUTH_TRUSTED_PROXY_COUNT", default=0)  # nuevo
 MFA_SUPPORTED_TYPES = ["totp", "recovery_codes"]  # nuevo
 MFA_TOTP_ISSUER = "Librería"  # nuevo: el nombre que aparece en la app de autenticación
 
